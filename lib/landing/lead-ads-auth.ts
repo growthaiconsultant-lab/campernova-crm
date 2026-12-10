@@ -13,5 +13,8 @@ export function authenticateBuyerLeadAds(authorization: string | null): boolean 
 }
 
 export function authenticateSellerLeadAds(authorization: string | null): boolean {
-  return authenticateLeadAds(authorization, process.env.META_SELLER_INTAKE_KEY)
+  return (
+    authenticateBuyerLeadAds(authorization) ||
+    authenticateLeadAds(authorization, process.env.META_SELLER_INTAKE_KEY)
+  )
 }

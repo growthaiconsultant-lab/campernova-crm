@@ -72,6 +72,7 @@ describe('landing API boundary', () => {
 
 describe('Meta seller relay', () => {
   const token = 's'.repeat(32)
+  const sharedToken = 'b'.repeat(32)
 
   function metaRequest(body: unknown, credential?: string, origin?: string) {
     return new NextRequest('https://campersnova.com/api/landing/vende-tu-camper', {
@@ -88,7 +89,7 @@ describe('Meta seller relay', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubEnv('META_SELLER_INTAKE_KEY', token)
-    vi.stubEnv('META_BUYER_INTAKE_KEY', 'b'.repeat(32))
+    vi.stubEnv('META_BUYER_INTAKE_KEY', sharedToken)
     mocks.saveMeta.mockResolvedValue(undefined)
   })
   afterEach(() => vi.unstubAllEnvs())
@@ -102,13 +103,24 @@ describe('Meta seller relay', () => {
     expect(mocks.save).not.toHaveBeenCalled()
   })
 
-  it('rejects the buyer key, missing auth, invalid seller key and a disabled seller key', async () => {
+  it.each([undefined, token])('accepts the shared key with seller key %s', async (sellerKey) => {
+    vi.stubEnv('META_SELLER_INTAKE_KEY', sellerKey)
     const data = metaSellerPayload()
-    expect((await POST(metaRequest(data, 'b'.repeat(32)))).status).toBe(401)
+    const response = await POST(metaRequest(data, sharedToken))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ ok: true })
+    expect(mocks.saveMeta).toHaveBeenCalledWith({}, data)
+    expect(mocks.save).not.toHaveBeenCalled()
+  })
+
+  it('rejects missing or invalid auth and fails closed when both keys are absent', async () => {
+    const data = metaSellerPayload()
     expect((await POST(metaRequest(data))).status).toBe(403)
     expect((await POST(metaRequest(data, 'wrong', 'https://campersnova.com'))).status).toBe(401)
     vi.stubEnv('META_SELLER_INTAKE_KEY', undefined)
+    vi.stubEnv('META_BUYER_INTAKE_KEY', undefined)
     expect((await POST(metaRequest(data, token))).status).toBe(401)
+    expect((await POST(metaRequest(data, sharedToken))).status).toBe(401)
     expect(mocks.saveMeta).not.toHaveBeenCalled()
     expect(mocks.save).not.toHaveBeenCalled()
   })
@@ -120,7 +132,7 @@ describe('Meta seller relay', () => {
       { ...data, form_id: Number(data.form_id) },
       { ...data, lead_id: Number(data.lead_id) },
     ]) {
-      expect((await POST(metaRequest(payload, token))).status).toBe(400)
+      expect((await POST(metaRequest(payload, sharedToken))).status).toBe(400)
     }
     expect(mocks.saveMeta).not.toHaveBeenCalled()
   })

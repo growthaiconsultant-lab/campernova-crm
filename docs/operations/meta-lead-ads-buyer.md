@@ -12,7 +12,8 @@ Content-Type: application/json
 Authorization: Bearer <clave facilitada por canal privado>
 ```
 
-No enviar Origin ni usar el navegador. Clave exclusiva de esta integración, sólo en el servidor.
+El emisor envía la clave desde el servidor y omite Origin. La misma clave también autentica
+el [formulario de vendedores](../specs/LANDING-8-meta-lead-ads-propietarios.md).
 El receptor configura `META_BUYER_INTAKE_KEY` en Vercel Production como variable sensible;
 mínimo 32 bytes aleatorios. Preview utiliza otra clave. No incluir claves en código, URL o logs.
 
@@ -87,5 +88,6 @@ formulario concreto y confirma una entrega real. Los contactos anteriores no se 
 si el emisor los conserva, puede reenviarlos con sus event_id originales y consentimiento real.
 El relay no modifica los avisos actuales a info@campersnova.com.
 
-Revocación: quitar o rotar META_BUYER_INTAKE_KEY y redeploy; actualizar emisor al rotar.
+Revocación: quitar o rotar `META_BUYER_INTAKE_KEY`, actualizar el emisor y redesplegar.
+Afecta a compradores y a los envíos de vendedores firmados con la clave compartida.
 Los formularios web siguen operativos sin Authorization.

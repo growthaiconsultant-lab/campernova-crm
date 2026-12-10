@@ -9,11 +9,11 @@
 | **Categorías**      | C1, C3, C4, C6, C7      |
 | **Riesgo**          | Alto                    |
 | **Ruta SDD**        | Reforzada               |
-| **Última revisión** | 2026-11-23              |
+| **Última revisión** | 2026-12-10              |
 
 ## Problema y evidencia
 
-El formulario instantáneo «Vende tu camper», ID `29053317371003989`, recibe solicitudes en Meta. Campers Nova informa de seis solicitudes previas que deben importarse a partir de su exportación. El reenvío actual de [Compradores](../operations/meta-lead-ads-buyer.md) tiene su propio contrato.
+El formulario instantáneo «Vende tu camper», ID `29053317371003989`, recibe solicitudes en Meta. Campers Nova entregó una exportación de seis solicitudes previas para conciliar con el CRM e importar las que falten. El reenvío de [Compradores](../operations/meta-lead-ads-buyer.md) usa un contrato distinto. Su clave ya instalada debe autenticar ambos formularios. La landing incorpora el nuevo mensaje comercial de Nira.
 
 ## Resultado esperado
 
@@ -21,7 +21,7 @@ Cada envío confirmado aparece en **Vendedores → Solicitudes web**, con origen
 
 ## Reglas e invariantes
 
-- La credencial de propietario y el ID de formulario son obligatorios en envíos de servidor.
+- Los envíos de servidor requieren la clave compartida o la clave de propietarios y el ID del formulario de vendedores. La clave exclusiva de propietarios sigue limitada a vendedores.
 - La identidad es el ID de Meta, conservado como cadena dentro del formulario. Confirmar un reintento sin crear otra ficha, aunque cambien las respuestas. Cada ID distinto representa otra solicitud.
 - Mantener los datos ausentes vacíos. Registrar fecha de consentimiento solo si el emisor acredita el consentimiento explícito y su fecha. El servidor no representa al propietario en la IP de consentimiento.
 - El circuito de admisión existente decide cuándo la solicitud pasa a ser operativa. No se publica stock ni se envían mensajes al propietario desde esta entrada.
@@ -32,13 +32,13 @@ Cada envío confirmado aparece en **Vendedores → Solicitudes web**, con origen
 | -------------- | --------------------------------------------------------------------------------------------------------------------- |
 | Destino        | Usar el flujo de admisión de solicitudes entrantes, que ya reúne propietario y vehículo en una ficha.                 |
 | Datos          | Reutilizar SellerLead, Vehicle, Activity y KpiEvent. Sin cambios de base de datos.                                    |
-| Seguridad      | Clave de servidor separada, validación en la entrada, límite de 16 KiB y errores sin información de contacto.         |
+| Seguridad      | Clave de servidor compartida y compatibilidad con la clave de propietarios, validación en la entrada, límite de 16 KiB y errores sin información de contacto.         |
 | Concurrencia   | Identidad determinista y bloqueo transaccional por solicitud. Cuota independiente de 300 altas por hora bajo bloqueo. |
 | Observabilidad | Conteo por origen y KPI con integración Meta. Confirmación HTTP sin datos del contacto.                               |
 
 ## Contrato del reenvío e importación
 
-Enviar `POST https://campersnova.com/api/landing/vende-tu-camper` con `Content-Type: application/json` y `Authorization: Bearer <clave de propietarios>`.
+Enviar `POST https://campersnova.com/api/landing/vende-tu-camper` con `Content-Type: application/json` y `Authorization: Bearer <clave compartida del reenvío>`.
 
 | Clave                                                             | Valor                                                                                                                              |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -53,16 +53,17 @@ El emisor debe filtrar por página y por este formulario, normalizar el tipo y e
 
 ## Criterios de aceptación
 
-- Probar un envío autenticado y los rechazos por formulario, credencial y formato.
+- Probar que el receptor admite ambas credenciales, incluso sin clave exclusiva de propietarios, y rechaza el formulario de compradores con la clave compartida.
+- Comprobar que la landing actualizada conserva el envío a CRM y Nira, y la medición sujeta al consentimiento vigente.
 - Verificar con PostgreSQL el mapeo, la cuota web existente y la carrera de dos emisores con el mismo ID.
 
 ## Rollout
 
-- Configurar `META_SELLER_INTAKE_KEY` como secreto de producción de al menos 32 caracteres. Mantener la clave en el CRM y el servidor emisor.
+- Reutilizar `META_BUYER_INTAKE_KEY`, configurada en el servidor. Mantener `META_SELLER_INTAKE_KEY` si ya la utiliza otro emisor. Ambas se validan con el mínimo de 32 caracteres.
 - Habilitar el reenvío y verificar un lead real o una prueba autorizada en la vista de solicitudes. Comparar la confirmación del emisor con la ficha antes de importar los envíos previos.
-- Para detener el flujo, pausar solo la regla de propietarios y retener el pendiente en el emisor. Retirar el secreto y redesplegar si es necesario revocar el acceso.
+- Para detener el flujo, pausar la regla de propietarios y retener el pendiente en el emisor. Revertir el cambio si aparece una regresión. Rotar la clave compartida también afecta a compradores.
 - Detener el rollout si se pierde el ID original, faltan datos en la ficha o aparecen solicitudes duplicadas.
 
 ## Cierre
 
-La activación, la entrega real y la importación histórica requieren acceso al emisor y al entorno de producción. La exportación histórica está pendiente.
+La activación y la entrega real se verifican en el emisor y en producción. La conciliación de la exportación se hace por ID original de Meta y por teléfono para detectar altas manuales antes de importar.
