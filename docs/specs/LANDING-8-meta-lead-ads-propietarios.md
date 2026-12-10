@@ -66,15 +66,10 @@ El emisor debe filtrar por página y por este formulario, normalizar el tipo y e
 
 ## Carga de la exportación de noviembre
 
-Se conciliaron los seis contactos de la exportación con las vistas de Vendedores. El lote se carga
-mediante una página temporal con autorización de administrador y validación del archivo completo
-por SHA-256. Reutiliza la escritura de Meta y conserva su ID exacto, su fecha y sus respuestas.
-La fecha del formulario no se toma como prueba de consentimiento. La descripción larga del vehículo
-se guarda íntegra en la nota con el modelo abreviado en la ficha.
-
-La acción comprueba los seis IDs tras escribir. Si se interrumpe, repetir el mismo lote; cada
-solicitud es transaccional e idempotente por ID. Verificar los seis en Vendedores y retirar la
-página temporal una vez finalizada la importación. Los datos del lote se mantienen fuera del repo.
+Se conciliaron los seis contactos de la exportación con el CRM y se incorporaron el 10 de diciembre
+mediante el flujo de Meta, con los seis IDs originales. El CRM confirmó las seis escrituras y las
+seis fichas se comprobaron en Solicitudes web. La fecha, campaña y anuncio figuran en las notas de
+la importación. La página temporal se retira tras la verificación.
 
 ## Cierre
 

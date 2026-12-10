@@ -154,12 +154,7 @@ export async function saveLandingSeller(
   )
 }
 
-export function saveMetaSeller(
-  client: PrismaClient,
-  input: MetaSellerInput,
-  now = new Date(),
-  historicalNote?: string
-) {
+export function saveMetaSeller(client: PrismaClient, input: MetaSellerInput, now = new Date()) {
   const mileage = kilometers.safeParse(input.km)
   const price = expectedPrice(input.precio_esperado)
   return savePendingSeller(
@@ -185,7 +180,6 @@ export function saveMetaSeller(
           type: 'NOTA',
           content: [
             META_SELLER_SOURCE,
-            historicalNote,
             input.km && !mileage.success ? `Kilometraje indicado: ${input.km}` : null,
             input.precio_esperado && price === null
               ? `Precio esperado: ${input.precio_esperado}`
