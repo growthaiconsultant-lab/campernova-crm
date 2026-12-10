@@ -28,13 +28,13 @@ Cada envío confirmado aparece en **Vendedores → Solicitudes web**, con origen
 
 ## Decisiones e impacto
 
-| Tema           | Resolución                                                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Destino        | Usar el flujo de admisión de solicitudes entrantes, que ya reúne propietario y vehículo en una ficha.                 |
-| Datos          | Reutilizar SellerLead, Vehicle, Activity y KpiEvent. Sin cambios de base de datos.                                    |
-| Seguridad      | Clave de servidor compartida y compatibilidad con la clave de propietarios, validación en la entrada, límite de 16 KiB y errores sin información de contacto.         |
-| Concurrencia   | Identidad determinista y bloqueo transaccional por solicitud. Cuota independiente de 300 altas por hora bajo bloqueo. |
-| Observabilidad | Conteo por origen y KPI con integración Meta. Confirmación HTTP sin datos del contacto.                               |
+| Tema           | Resolución                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Destino        | Usar el flujo de admisión de solicitudes entrantes, que ya reúne propietario y vehículo en una ficha.                                                         |
+| Datos          | Reutilizar SellerLead, Vehicle, Activity y KpiEvent. Sin cambios de base de datos.                                                                            |
+| Seguridad      | Clave de servidor compartida y compatibilidad con la clave de propietarios, validación en la entrada, límite de 16 KiB y errores sin información de contacto. |
+| Concurrencia   | Identidad determinista y bloqueo transaccional por solicitud. Cuota independiente de 300 altas por hora bajo bloqueo.                                         |
+| Observabilidad | Conteo por origen y KPI con integración Meta. Confirmación HTTP sin datos del contacto.                                                                       |
 
 ## Contrato del reenvío e importación
 
@@ -63,6 +63,18 @@ El emisor debe filtrar por página y por este formulario, normalizar el tipo y e
 - Habilitar el reenvío y verificar un lead real o una prueba autorizada en la vista de solicitudes. Comparar la confirmación del emisor con la ficha antes de importar los envíos previos.
 - Para detener el flujo, pausar la regla de propietarios y retener el pendiente en el emisor. Revertir el cambio si aparece una regresión. Rotar la clave compartida también afecta a compradores.
 - Detener el rollout si se pierde el ID original, faltan datos en la ficha o aparecen solicitudes duplicadas.
+
+## Carga de la exportación de noviembre
+
+Se conciliaron los seis contactos de la exportación con las vistas de Vendedores. El lote se carga
+mediante una página temporal con autorización de administrador y validación del archivo completo
+por SHA-256. Reutiliza la escritura de Meta y conserva su ID exacto, su fecha y sus respuestas.
+La fecha del formulario no se toma como prueba de consentimiento. La descripción larga del vehículo
+se guarda íntegra en la nota con el modelo abreviado en la ficha.
+
+La acción comprueba los seis IDs tras escribir. Si se interrumpe, repetir el mismo lote; cada
+solicitud es transaccional e idempotente por ID. Verificar los seis en Vendedores y retirar la
+página temporal una vez finalizada la importación. Los datos del lote se mantienen fuera del repo.
 
 ## Cierre
 
