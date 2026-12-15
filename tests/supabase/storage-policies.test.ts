@@ -79,11 +79,11 @@ afterAll(async () => {
 // ─── Buckets ─────────────────────────────────────────────────────────────────
 
 describe('buckets', () => {
-  it('vehicle-documents existe, es privado, 10 MiB y allowlist MIME de documentos', async () => {
+  it('vehicle-documents existe, es privado, 25 MiB y allowlist MIME de documentos', async () => {
     const { data, error } = await admin.storage.getBucket(DOCS)
     expect(error).toBeNull()
     expect(data?.public).toBe(false)
-    expect(data?.file_size_limit).toBe(10485760)
+    expect(data?.file_size_limit).toBe(26214400)
     const mimes = data?.allowed_mime_types ?? []
     expect(mimes).toEqual(
       expect.arrayContaining([
@@ -91,6 +91,8 @@ describe('buckets', () => {
         'image/jpeg',
         'image/png',
         'image/webp',
+        'image/heic',
+        'image/heif',
         'application/msword',
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'application/vnd.ms-excel',
@@ -237,15 +239,15 @@ describe('flujo server-side autorizado (service_role)', () => {
     expect(error).not.toBeNull()
   })
 
-  it('acepta un archivo < 10 MB y rechaza uno > 10 MB (límite de bucket)', async () => {
+  it('acepta un archivo de 25 MiB y rechaza uno mayor (límite de bucket)', async () => {
     const okPath = track(DOCS, `docs/size/${randomUUID()}.pdf`)
     const ok = await admin.storage
       .from(DOCS)
-      .upload(okPath, pdfBytes(1024), { contentType: 'application/pdf', upsert: false })
+      .upload(okPath, pdfBytes(25 * 1024 * 1024), { contentType: 'application/pdf', upsert: false })
     expect(ok.error).toBeNull()
 
     const bigPath = `docs/size/${randomUUID()}.pdf`
-    const big = await admin.storage.from(DOCS).upload(bigPath, pdfBytes(11 * 1024 * 1024), {
+    const big = await admin.storage.from(DOCS).upload(bigPath, pdfBytes(25 * 1024 * 1024 + 1), {
       contentType: 'application/pdf',
       upsert: false,
     })
@@ -313,3 +315,24 @@ describe('aislamiento fotos ↔ documentos', () => {
     expect(anonDl.error).not.toBeNull()
   })
 })
+
+it('DOC-25 · PUT firmado privado de 5 MiB y sin reemplazo ni lectura anónima', async () => {
+  const path = track(DOCS, 'crm-document-inbox/' + randomUUID() + '.pdf')
+  const { data, error } = await admin.storage
+    .from(DOCS)
+    .createSignedUploadUrl(path, { upsert: false })
+  expect(error).toBeNull()
+  if (!data) throw new Error('No se pudo firmar')
+  const put = () =>
+    fetch(data.signedUrl, {
+      method: 'PUT',
+      headers: { apikey: ANON_KEY, 'content-type': 'application/pdf', 'x-upsert': 'false' },
+      body: new Uint8Array(pdfBytes(5 * 1024 * 1024)),
+    })
+  expect((await put()).ok).toBe(true)
+  expect((await put()).ok).toBe(false)
+  expect((await anon.storage.from(DOCS).download(path)).data).toBeNull()
+  const stored = await admin.storage.from(DOCS).download(path)
+  expect(stored.data?.size).toBe(5 * 1024 * 1024)
+  expect(stored.data?.type).toBe('application/pdf')
+}, 30000)

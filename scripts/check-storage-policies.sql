@@ -15,14 +15,14 @@ BEGIN
   IF p IS DISTINCT FROM true THEN RAISE EXCEPTION 'vehicle-photos debe ser público (public=true)'; END IF;
 END $$;
 
--- 2. Límites del bucket privado coinciden con la aplicación (10 MiB + allowlist MIME).
+-- 2. Límites del bucket privado coinciden con la aplicación (25 MiB + allowlist MIME).
 DO $$
 DECLARE lim bigint; mimes text[];
 BEGIN
   SELECT file_size_limit, allowed_mime_types INTO lim, mimes
   FROM storage.buckets WHERE id = 'vehicle-documents';
-  IF lim IS DISTINCT FROM 10485760 THEN RAISE EXCEPTION 'vehicle-documents file_size_limit inesperado: %', lim; END IF;
-  IF NOT (mimes @> ARRAY['application/pdf','image/jpeg','image/png','image/webp']::text[]) THEN
+  IF lim IS DISTINCT FROM 26214400 THEN RAISE EXCEPTION 'vehicle-documents file_size_limit inesperado: %', lim; END IF;
+  IF NOT (mimes @> ARRAY['application/pdf','image/jpeg','image/png','image/webp','image/heic','image/heif']::text[]) THEN
     RAISE EXCEPTION 'vehicle-documents allowlist MIME incompleta: %', mimes;
   END IF;
   IF mimes && ARRAY['text/html','image/svg+xml','application/javascript']::text[] THEN

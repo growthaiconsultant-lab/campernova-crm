@@ -1,6 +1,10 @@
 'use client'
 
-import { useRef, useTransition } from 'react'
+import { LEGAL_CATEGORIES as ALL_CATEGORIES } from '@/lib/vehicle-legal/requirements'
+import { documentBody, transferError } from '@/lib/storage/document-client'
+import { OFFICE_ACCEPT } from '@/lib/storage/private-documents'
+import { DocumentProgress } from '@/components/document-progress'
+import { useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { FileText, Upload, Trash2, ExternalLink, AlertCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -22,20 +26,6 @@ export interface VehicleDocumentItem {
   createdAt: Date
   uploadedBy: { name: string } | null
 }
-
-const ALL_CATEGORIES: VehicleDocumentCategory[] = [
-  'DNI_VENDEDOR',
-  'CONTRATO_COMPRAVENTA',
-  'FICHA_TECNICA',
-  'PERMISO_CIRCULACION',
-  'ITV_VIGENTE',
-  'JUSTIFICANTE_PAGO',
-  'INFORME_CARGAS_DGT',
-  'LIBRO_MANTENIMIENTO',
-  'FACTURA_COMPRA_ORIGINAL',
-  'CONTRATO_FINAL_VENTA',
-  'OTRO',
-]
 
 const REQUIRED = new Set<VehicleDocumentCategory>(PUBLICADO_REQUIRED_DOCS)
 
@@ -60,25 +50,42 @@ function UploadInline({
   vehicleId: string
   category: VehicleDocumentCategory
 }) {
-  const [isPending, startTransition] = useTransition()
+  const [isPending, setPending] = useState(false)
+  const [progress, setProgress] = useState<number | null>(null)
+  const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
+  const attempt = useRef<{ file: File; id: string }>()
+  const lock = useRef(false)
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    startTransition(async () => {
-      const fd = new FormData()
-      fd.append('file', file)
-      fd.append('category', category)
-      fd.append('name', DOC_LABELS[category])
+  async function send(file: File) {
+    if (lock.current) return
+    lock.current = true
+    setPending(true)
+    setProgress(null)
+    setError('')
+    try {
+      if (attempt.current?.file !== file) attempt.current = { file, id: crypto.randomUUID() }
+      const fd = await documentBody(
+        file,
+        { kind: 'legal', id: vehicleId },
+        attempt.current.id,
+        setProgress
+      )
+      fd.set('category', category)
+      fd.set('name', DOC_LABELS[category])
       const res = await uploadVehicleDocument(vehicleId, fd)
-      if (res.ok) {
-        toast.success('Documento subido')
-      } else {
-        toast.error(res.error)
+      if (!res.ok) {
+        setError(res.error)
+        return
       }
-      if (inputRef.current) inputRef.current.value = ''
-    })
+      attempt.current = undefined
+      toast.success('Documento subido')
+    } catch (error) {
+      setError(transferError(error))
+    } finally {
+      lock.current = false
+      setPending(false)
+    }
   }
 
   return (
@@ -86,10 +93,14 @@ function UploadInline({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*,application/pdf"
+        accept={OFFICE_ACCEPT}
         className="hidden"
         id={`upload-${category}`}
-        onChange={handleFile}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) void send(file)
+        }}
         disabled={isPending}
       />
       <button
@@ -101,6 +112,23 @@ function UploadInline({
         <Upload className="h-3 w-3" />
         {isPending ? 'Subiendo…' : 'Subir documento'}
       </button>
+      {isPending && <DocumentProgress value={progress} />}
+      {error && (
+        <div role="alert" className="mt-1 max-w-xs text-xs text-red-700">
+          {error}
+          {attempt.current && (
+            <button
+              type="button"
+              className="ml-2 underline"
+              onClick={() => {
+                if (attempt.current) void send(attempt.current.file)
+              }}
+            >
+              Reintentar
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
@@ -216,7 +244,10 @@ export function VehicleDocumentsList({ vehicleId, documents, isAdmin, canUpload 
   const received = ALL_CATEGORIES.filter((cat) => byCategory.has(cat))
   const empty = ALL_CATEGORIES.filter((cat) => !byCategory.has(cat))
   return (
-    <div className="space-y-4">
+    <div className="ph-no-capture ph-mask space-y-4" data-sentry-mask>
+      <p className="text-xs text-muted-foreground">
+        PDF, JPG, PNG, WebP, HEIC, HEIF, Word o Excel · Máximo 25 MiB por archivo.
+      </p>
       {received.length ? (
         received.map(categoryRow)
       ) : (

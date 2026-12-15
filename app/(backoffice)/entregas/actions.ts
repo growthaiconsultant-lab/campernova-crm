@@ -1,5 +1,6 @@
 'use server'
 
+import { documentRootId, receiveDocument, uploadUnavailable } from '@/lib/storage/document-transfer'
 import { randomUUID } from 'node:crypto'
 import { revalidatePublicCatalog } from '@/lib/revalidate-public-catalog'
 import { revalidatePath } from 'next/cache'
@@ -446,8 +447,10 @@ export async function uploadDeliveryDocument(
 ): Promise<ActionResult> {
   const actor = await requireCanEditEntregas()
 
-  const file = formData.get('file') as File | null
-  if (!file) return { ok: false, error: 'Archivo requerido' }
+  const target = { kind: 'delivery' as const, id: deliveryId }
+  const received = await receiveDocument(formData, actor.id, target)
+  if (!received.ok) return received
+  const file = received.file
 
   const categoryRaw = String(formData.get('category') ?? '')
   if (!DELIVERY_DOC_CATEGORIES.includes(categoryRaw)) {
@@ -484,10 +487,18 @@ export async function uploadDeliveryDocument(
   })
   const displayName = normalizeDisplayName((formData.get('name') as string) || file.name)
   const bytes = await file.arrayBuffer()
-  const supabase = getSupabaseAdminClient()
+  const rootId = documentRootId(formData, actor.id, target, bytes)
+  const findSaved = async () =>
+    rootId ? db.deliveryDocument.findUnique({ where: { id: rootId }, select: { url: true } }) : null
+  const supabase = getSupabaseAdminClient({ timeoutMs: 45000 })
 
   try {
+    if (rootId && (await findSaved())) {
+      revalidatePath(`/entregas/${deliveryId}`)
+      return { ok: true as const }
+    }
     await uploadPrivateDocumentWithCompensation({
+      reconcile: rootId ? findSaved : undefined,
       storage: supabase.storage.from(VEHICLE_DOCUMENTS_BUCKET),
       path,
       bytes,
@@ -498,7 +509,14 @@ export async function uploadDeliveryDocument(
         // y sincroniza `url` con el objectPath.
         await db.$transaction(async (tx) => {
           const root = await tx.deliveryDocument.create({
-            data: { deliveryId, category, name: displayName, url: path, uploadedById: actor.id },
+            data: {
+              ...(rootId ? { id: rootId } : {}),
+              deliveryId,
+              category,
+              name: displayName,
+              url: path,
+              uploadedById: actor.id,
+            },
           })
           await createFirstVersionTx(tx, 'delivery', root.id, {
             bucket: VEHICLE_DOCUMENTS_BUCKET,
@@ -514,7 +532,8 @@ export async function uploadDeliveryDocument(
   } catch (err) {
     if (err instanceof StorageOperationError)
       return { ok: false, error: 'Error al subir el archivo' }
-    throw err
+    console.warn('[DOC-25] persistence_unconfirmed')
+    return { ok: false as const, error: uploadUnavailable }
   }
 
   revalidatePath(`/entregas/${deliveryId}`)

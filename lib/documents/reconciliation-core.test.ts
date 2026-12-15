@@ -9,7 +9,7 @@ const matching: ActualBucket[] = [
   {
     id: 'vehicle-documents',
     public: false,
-    fileSizeLimit: 10485760,
+    fileSizeLimit: 26214400,
     allowedMimeTypes: [...EXPECTED_BUCKETS['vehicle-documents'].allowedMimeTypes],
   },
   {

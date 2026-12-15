@@ -348,7 +348,9 @@ export default async function EntregaDetailPage({ params }: { params: { id: stri
             <DocumentsSection
               deliveryId={delivery.id}
               documents={docsWithUrls}
-              isTerminal={isTerminal || !legacyEditable}
+              isTerminal={
+                isTerminal || !legacyEditable || !['ADMIN', 'ENTREGAS'].includes(currentUser.role)
+              }
               isAdmin={isAdmin}
             />
           )}

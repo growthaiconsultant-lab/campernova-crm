@@ -10,12 +10,14 @@
 export const EXPECTED_BUCKETS = {
   'vehicle-documents': {
     public: false,
-    fileSizeLimit: 10485760,
+    fileSizeLimit: 26214400,
     allowedMimeTypes: [
       'application/pdf',
       'image/jpeg',
       'image/png',
       'image/webp',
+      'image/heic',
+      'image/heif',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/vnd.ms-excel',

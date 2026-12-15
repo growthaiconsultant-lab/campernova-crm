@@ -82,3 +82,20 @@ describe('uploadPrivateDocumentWithCompensation', () => {
     expect(err).toBe(dbError)
   })
 })
+it('conserva el objeto confirmado y solo compensa el perdedor en carrera', async () => {
+  for (const winner of ['own', 'other']) {
+    const storage = makeStorage()
+    await uploadPrivateDocumentWithCompensation({
+      storage,
+      path: 'own',
+      bytes,
+      contentType: 'application/pdf',
+      persist: async () => {
+        throw new Error('timeout')
+      },
+      reconcile: async () => ({ url: winner }),
+    })
+    if (winner === 'own') expect(storage.remove).not.toHaveBeenCalled()
+    else expect(storage.remove).toHaveBeenCalledWith(['own'])
+  }
+})

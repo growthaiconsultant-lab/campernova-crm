@@ -1,5 +1,6 @@
 'use server'
 
+import { documentRootId, receiveDocument, uploadUnavailable } from '@/lib/storage/document-transfer'
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
@@ -31,21 +32,26 @@ import {
   collectVersionObjects,
   detachAndDeleteRootTx,
 } from '@/lib/storage/versioned-documents'
-import type { VehicleDocumentCategory } from '@prisma/client'
+import { LEGAL_CATEGORIES } from '@/lib/vehicle-legal/requirements'
 
 // ── Upload document ───────────────────────────────────────────────────────────
 
 const uploadDocSchema = z.object({
-  category: z.string().min(1),
+  category: z.enum(LEGAL_CATEGORIES),
   name: z.string().min(1).max(200),
   notes: z.string().max(500).optional(),
 })
 
-export async function uploadVehicleDocument(vehicleId: string, formData: FormData) {
+export async function uploadVehicleDocument(
+  vehicleId: string,
+  formData: FormData
+): Promise<{ ok: true; error?: never } | { ok: false; error: string }> {
   const actor = await requireAgente()
 
-  const file = formData.get('file') as File | null
-  if (!file) return { ok: false as const, error: 'Archivo requerido' }
+  const target = { kind: 'legal' as const, id: vehicleId }
+  const received = await receiveDocument(formData, actor.id, target)
+  if (!received.ok) return received
+  const file = received.file
 
   // Validación server-side (MIME/extensión/tamaño/nombre): no se confía en el navegador.
   let ext: string
@@ -74,12 +80,20 @@ export async function uploadVehicleDocument(vehicleId: string, formData: FormDat
   const path = safeDocumentObjectPath({ prefix: 'docs', entityId: vehicleId, documentId, ext })
   const displayName = normalizeDisplayName(parsed.data.name)
   const bytes = await file.arrayBuffer()
-  const supabase = getSupabaseAdminClient()
+  const rootId = documentRootId(formData, actor.id, target, bytes)
+  const findSaved = async () =>
+    rootId ? db.vehicleDocument.findUnique({ where: { id: rootId }, select: { url: true } }) : null
+  const supabase = getSupabaseAdminClient({ timeoutMs: 45000 })
 
   try {
     // Sube al bucket privado y persiste metadatos con compensación (sin objetos huérfanos).
     // Se guarda el PATH del objeto, nunca una URL firmada persistida.
+    if (rootId && (await findSaved())) {
+      revalidatePath(`/vendedores/${vehicle.sellerLeadId}`)
+      return { ok: true as const }
+    }
     await uploadPrivateDocumentWithCompensation({
+      reconcile: rootId ? findSaved : undefined,
       storage: supabase.storage.from(VEHICLE_DOCUMENTS_BUCKET),
       path,
       bytes,
@@ -91,8 +105,9 @@ export async function uploadVehicleDocument(vehicleId: string, formData: FormDat
         await db.$transaction(async (tx) => {
           const root = await tx.vehicleDocument.create({
             data: {
+              ...(rootId ? { id: rootId } : {}),
               vehicleId,
-              category: parsed.data.category as VehicleDocumentCategory,
+              category: parsed.data.category,
               name: displayName,
               url: path,
               fileSize: file.size,
@@ -124,7 +139,8 @@ export async function uploadVehicleDocument(vehicleId: string, formData: FormDat
     if (err instanceof StorageOperationError) {
       return { ok: false as const, error: 'Error al subir el archivo' }
     }
-    throw err
+    console.warn('[DOC-25] persistence_unconfirmed')
+    return { ok: false as const, error: uploadUnavailable }
   }
 
   revalidatePath(`/vendedores/${vehicle.sellerLeadId}`)

@@ -24,11 +24,17 @@
 
 ## Buckets
 
-| Bucket              | Público          | Límite | MIME                  | Estado                                                                                             |
-| ------------------- | ---------------- | ------ | --------------------- | -------------------------------------------------------------------------------------------------- |
-| `vehicle-photos`    | Sí               | 2 MiB  | jpeg/png/webp         | Activo, versionado                                                                                 |
-| `vehicle-documents` | **No (privado)** | 10 MiB | jpeg/png/webp/gif/pdf | Activo, versionado, **deny-all**                                                                   |
-| `lead-documents`    | No (privado)     | —      | —                     | **Legacy**; presente en remoto; **no** en la config versionada; se reconcilia/retira en el rollout |
+DOC-25 amplía el límite del bucket privado en la migración de Storage del 15 de diciembre.
+El servidor autoriza cada carga grande y firma únicamente una escritura temporal privada.
+El navegador envía el archivo al destino temporal. La confirmación autenticada comprueba
+huella, formato y tamaño antes de crear la versión definitiva desde el servidor.
+Las cargas abandonadas se eliminan del prefijo temporal tras 24 horas.
+
+| Bucket              | Público          | Límite | MIME                                          | Estado                                                                                             |
+| ------------------- | ---------------- | ------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `vehicle-photos`    | Sí               | 2 MiB  | jpeg/png/webp                                 | Activo, versionado                                                                                 |
+| `vehicle-documents` | **No (privado)** | 25 MiB | jpeg/png/webp/heic/heif/pdf/doc/docx/xls/xlsx | Activo, versionado, **deny-all**                                                                   |
+| `lead-documents`    | No (privado)     | —      | —                                             | **Legacy**; presente en remoto; **no** en la config versionada; se reconcilia/retira en el rollout |
 
 ## Políticas de `storage.objects`
 

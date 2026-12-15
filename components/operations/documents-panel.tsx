@@ -1,7 +1,9 @@
 'use client'
 import { useId, useRef, useState } from 'react'
 import type { OperationalTarget } from '@/lib/operations-input'
-import { MAX_OPERATIONAL_DOCUMENT_BYTES } from '@/lib/operations-limits'
+import { documentBody, transferError } from '@/lib/storage/document-client'
+import { IMAGE_PDF_ACCEPT } from '@/lib/storage/private-documents'
+import { DocumentProgress } from '@/components/document-progress'
 import { LeadDocumentList, OperationalDocumentList } from './document-list'
 import { Upload } from 'lucide-react'
 import { TargetPicker } from './target-picker'
@@ -33,20 +35,17 @@ export function DocumentsPanel({
     [notice, setNotice] = useState('')
   const operationId = useRef<string>(),
     fileInput = useRef<HTMLInputElement>(null)
+  const [progress, setProgress] = useState<number | null>(null)
   async function upload(e: React.FormEvent) {
     e.preventDefault()
     if (!file || !id || busy) return
     setError('')
     setNotice('')
-    if (file.size > MAX_OPERATIONAL_DOCUMENT_BYTES) {
-      setError('El archivo supera los 3 MiB.')
-      return
-    }
     setBusy(true)
-    operationId.current ??= crypto.randomUUID()
-    const body = new FormData()
-    body.set('file', file)
+    setProgress(null)
     try {
+      operationId.current ??= crypto.randomUUID()
+      const body = await documentBody(file, { kind: type, id }, operationId.current, setProgress)
       const result = await uploadOperationalDocument(
         { target: { type, id }, category, name, operationId: operationId.current },
         body
@@ -64,8 +63,8 @@ export function DocumentsPanel({
         }
         setRevision((r) => r + 1)
       }
-    } catch {
-      setError('No se pudo confirmar la subida. Reintenta sin cambiar el archivo ni el destino.')
+    } catch (error) {
+      setError(transferError(error))
     } finally {
       setBusy(false)
     }
@@ -119,6 +118,11 @@ export function DocumentsPanel({
         id={formId}
         hidden={leadView && !uploadOpen}
         onSubmit={upload}
+        onChange={() => {
+          operationId.current = undefined
+          setError('')
+        }}
+        data-sentry-mask
         className={
           leadView ? 'space-y-3 rounded-lg border border-border bg-muted/20 p-4' : 'space-y-3'
         }
@@ -159,12 +163,12 @@ export function DocumentsPanel({
             </>
           )}
           <label className="block text-sm">
-            Archivo (PDF, JPEG, PNG o WebP; hasta 3 MiB)
+            Archivo (PDF, JPEG, PNG, WebP, HEIC o HEIF, hasta 25 MiB)
             <input
               ref={fileInput}
               type="file"
               required
-              accept="application/pdf,image/jpeg,image/png,image/webp"
+              accept={IMAGE_PDF_ACCEPT}
               className="mt-1 block w-full"
               onChange={(e) => {
                 const selected = e.target.files?.[0] ?? null
@@ -201,6 +205,7 @@ export function DocumentsPanel({
           >
             {busy ? 'Procesando…' : 'Guardar documento'}
           </button>
+          {busy && file && <DocumentProgress value={progress} />}
           {error && operationId.current && (
             <button
               type="button"

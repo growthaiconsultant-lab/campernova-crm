@@ -103,7 +103,9 @@ describe('uploadVehicleDocument', () => {
     mockDb.activity.create.mockResolvedValue({})
 
     const fd = new FormData()
-    const file = new File([new Uint8Array(100)], 'contrato.pdf', { type: 'application/pdf' })
+    const file = new File([Buffer.from('%PDF-'.padEnd(100))], 'contrato.pdf', {
+      type: 'application/pdf',
+    })
     fd.set('file', file)
     fd.set('category', 'CONTRATO_COMPRAVENTA')
     fd.set('name', 'Contrato de compraventa')
@@ -158,10 +160,10 @@ describe('uploadVehicleDocument', () => {
     expect(mockDb.vehicleDocument.create).not.toHaveBeenCalled()
   })
 
-  it('rechaza archivo > 10 MB', async () => {
+  it('rechaza archivo > 25 MiB', async () => {
     vi.mocked(requireAgente).mockResolvedValue(mockAgent)
 
-    const bigBuffer = new Uint8Array(11 * 1024 * 1024)
+    const bigBuffer = new Uint8Array(26 * 1024 * 1024)
     const file = new File([bigBuffer], 'big.pdf', { type: 'application/pdf' })
     const fd = new FormData()
     fd.set('file', file)
@@ -169,7 +171,7 @@ describe('uploadVehicleDocument', () => {
 
     const result = await uploadVehicleDocument('v-1', fd)
     expect(result.ok).toBe(false)
-    expect(result.error).toMatch(/10 MB/i)
+    expect(result.error).toMatch(/25 MiB/i)
   })
 
   it('devuelve error si el vehículo no existe', async () => {
@@ -177,7 +179,9 @@ describe('uploadVehicleDocument', () => {
     mockDb.vehicle.findUnique.mockResolvedValue(null)
 
     const fd = new FormData()
-    const file = new File([new Uint8Array(100)], 'doc.pdf', { type: 'application/pdf' })
+    const file = new File([Buffer.from('%PDF-'.padEnd(100))], 'doc.pdf', {
+      type: 'application/pdf',
+    })
     fd.set('file', file)
     fd.set('category', 'DNI_VENDEDOR')
 
@@ -464,4 +468,20 @@ describe('getVehicleDocumentSignedUrl', () => {
     const result = await getVehicleDocumentSignedUrl('doc-x')
     expect(result.ok).toBe(false)
   })
+})
+
+it('registra el contrato de gestión con su categoría y resuelve un reintento sin crear otra raíz', async () => {
+  vi.mocked(requireAgente).mockResolvedValue(mockAgent)
+  mockDb.vehicle.findUnique.mockResolvedValue({ sellerLeadId: 'sl-1' })
+  mockDb.vehicleDocument.findUnique
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ url: 'saved' })
+  mockDb.vehicleDocument.create.mockResolvedValue({ id: 'doc-qa' })
+  const fd = new FormData()
+  fd.set('category', 'CONTRATO_GESTION')
+  fd.set('file', new File(['%PDF-1.7'], 'qa.pdf', { type: 'application/pdf' }))
+  fd.set('operationId', crypto.randomUUID())
+  for (let i = 0; i < 2; i++) expect((await uploadVehicleDocument('v-1', fd)).ok).toBe(true)
+  expect(mockDb.vehicleDocument.create).toHaveBeenCalledTimes(1)
+  expect(mockDb.vehicleDocument.create.mock.calls[0][0].data.category).toBe('CONTRATO_GESTION')
 })
