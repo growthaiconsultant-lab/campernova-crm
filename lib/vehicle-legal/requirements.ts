@@ -31,8 +31,6 @@ export const DOC_LABELS: Record<VehicleDocumentCategory, string> = {
   OPERATIVO: 'Documento operativo',
   DNI_VENDEDOR: 'DNI/NIE del vendedor',
   CONTRATO_COMPRAVENTA: 'Contrato de compraventa firmado',
-  // PR-A1: etiqueta necesaria por exhaustividad del Record. La categoría NO está en
-  // PUBLICADO_REQUIRED_DOCS ni se expone en uploaders/selectores hasta A2.
   CONTRATO_GESTION: 'Contrato de gestión de venta firmado',
   FICHA_TECNICA: 'Ficha técnica / tarjeta ITV',
   PERMISO_CIRCULACION: 'Permiso de circulación',
@@ -44,3 +42,18 @@ export const DOC_LABELS: Record<VehicleDocumentCategory, string> = {
   CONTRATO_FINAL_VENTA: 'Contrato final de venta al comprador',
   OTRO: 'Otro documento',
 }
+
+export const LEGAL_CATEGORIES = [
+  'DNI_VENDEDOR',
+  'CONTRATO_COMPRAVENTA',
+  'CONTRATO_GESTION',
+  'FICHA_TECNICA',
+  'PERMISO_CIRCULACION',
+  'ITV_VIGENTE',
+  'JUSTIFICANTE_PAGO',
+  'INFORME_CARGAS_DGT',
+  'LIBRO_MANTENIMIENTO',
+  'FACTURA_COMPRA_ORIGINAL',
+  'CONTRATO_FINAL_VENTA',
+  'OTRO',
+] as const satisfies readonly VehicleDocumentCategory[]

@@ -1,3 +1,4 @@
+import { isHeifImage } from './storage/private-documents'
 import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { operationalTargetSchema, documentTargetWhere } from './operations-input'
@@ -14,7 +15,14 @@ export const operationalDocumentInput = z.object({
   name: z.string().trim().min(1).max(200),
 })
 export type OperationalDocumentInput = z.infer<typeof operationalDocumentInput>
-export const OPERATIONAL_MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+export const OPERATIONAL_MIMES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+]
 export function validateOperationalFile(
   file: { mimeType: string; fileName: string; size: number },
   bytes: Uint8Array
@@ -22,23 +30,25 @@ export function validateOperationalFile(
   if (file.size > MAX_OPERATIONAL_DOCUMENT_BYTES)
     throw new DocumentValidationError(
       'too_large',
-      'El archivo supera los 3 MiB permitidos para adjuntos operativos.'
+      'El archivo supera los 25 MiB permitidos para adjuntos operativos.'
     )
   const validated = validateDocumentFile(file)
   if (!OPERATIONAL_MIMES.includes(file.mimeType))
     throw new DocumentValidationError(
       'mime_not_allowed',
-      'Utiliza PDF, JPEG, PNG o WebP (hasta 3 MiB).'
+      'Utiliza PDF, JPEG, PNG, WebP o HEIC/HEIF (hasta 25 MiB).'
     )
   const prefix = (values: number[], offset = 0) => values.every((v, i) => bytes[offset + i] === v)
   const valid =
-    file.mimeType === 'application/pdf'
-      ? prefix([37, 80, 68, 70, 45])
-      : file.mimeType === 'image/jpeg'
-        ? prefix([255, 216, 255])
-        : file.mimeType === 'image/png'
-          ? prefix([137, 80, 78, 71, 13, 10, 26, 10])
-          : prefix([82, 73, 70, 70]) && prefix([87, 69, 66, 80], 8)
+    file.mimeType === 'image/heic' || file.mimeType === 'image/heif'
+      ? isHeifImage(bytes)
+      : file.mimeType === 'application/pdf'
+        ? prefix([37, 80, 68, 70, 45])
+        : file.mimeType === 'image/jpeg'
+          ? prefix([255, 216, 255])
+          : file.mimeType === 'image/png'
+            ? prefix([137, 80, 78, 71, 13, 10, 26, 10])
+            : prefix([82, 73, 70, 70]) && prefix([87, 69, 66, 80], 8)
   if (!valid || bytes.byteLength !== file.size)
     throw new DocumentValidationError(
       'extension_mismatch',

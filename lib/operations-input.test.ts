@@ -136,7 +136,7 @@ describe('OPS-1 permisos y validación', () => {
   it('rechaza vacío, exceso, traversal, formato activo y MIME falso', () => {
     for (const file of [
       { mimeType: 'application/pdf', fileName: 'qa.pdf', size: 0 },
-      { mimeType: 'application/pdf', fileName: 'qa.pdf', size: 10 * 1024 * 1024 + 1 },
+      { mimeType: 'application/pdf', fileName: 'qa.pdf', size: 25 * 1024 * 1024 + 1 },
       { mimeType: 'application/pdf', fileName: '../qa.pdf', size: 5 },
       { mimeType: 'text/html', fileName: 'qa.html', size: 5 },
       { mimeType: 'application/pdf', fileName: 'qa.pdf', size: 5 },

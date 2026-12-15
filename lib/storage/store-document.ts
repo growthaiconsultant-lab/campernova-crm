@@ -37,6 +37,7 @@ export async function uploadPrivateDocumentWithCompensation(args: {
   bytes: ArrayBuffer
   contentType: string
   persist: () => Promise<void>
+  reconcile?: () => Promise<{ url: string } | null>
 }): Promise<void> {
   const { error } = await args.storage.upload(args.path, args.bytes, {
     contentType: args.contentType,
@@ -47,9 +48,13 @@ export async function uploadPrivateDocumentWithCompensation(args: {
   try {
     await args.persist()
   } catch (err) {
-    // Compensación: el objeto se subió pero la DB falló → elimínalo (best-effort) y
-    // propaga el error ORIGINAL (no lo enmascares como error de storage).
-    await args.storage.remove([args.path]).catch(() => {})
+    // Si la respuesta se perdió después del commit, conservar la copia ganadora.
+    // Si la lectura falla tampoco se borra un objeto de estado desconocido.
+    const saved = await args.reconcile?.()
+    if (saved?.url === args.path) return
+    const removed = await args.storage.remove([args.path]).catch(() => ({ error: true }))
+    if (removed.error) console.warn('[DOC-25] compensation_pending')
+    if (saved) return
     throw err
   }
 }

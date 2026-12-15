@@ -13,8 +13,8 @@
  * cambio de esquema y queda documentado como bloqueo, fuera de este módulo.
  */
 
-/** Tamaño máximo de un documento privado (10 MB). */
-export const MAX_PRIVATE_DOCUMENT_BYTES = 10 * 1024 * 1024
+/** Tamaño máximo de un documento privado (25 MiB). */
+export const MAX_PRIVATE_DOCUMENT_BYTES = 25 * 1024 * 1024
 
 /**
  * TTL de las URLs firmadas de acceso a documentos privados (5 min). Se generan bajo
@@ -33,6 +33,8 @@ export const ALLOWED_PRIVATE_DOCUMENT_TYPES: ReadonlyArray<{
 }> = [
   { mime: 'application/pdf', ext: ['pdf'] },
   { mime: 'image/jpeg', ext: ['jpg', 'jpeg'] },
+  { mime: 'image/heic', ext: ['heic'] },
+  { mime: 'image/heif', ext: ['heif'] },
   { mime: 'image/png', ext: ['png'] },
   { mime: 'image/webp', ext: ['webp'] },
   { mime: 'application/msword', ext: ['doc'] },
@@ -66,7 +68,7 @@ export class DocumentValidationError extends Error {
 
 const VALIDATION_MESSAGES: Record<DocumentValidationCode, string> = {
   empty: 'El archivo está vacío.',
-  too_large: 'El archivo supera el tamaño máximo permitido (10 MB).',
+  too_large: 'El archivo supera el tamaño máximo permitido (25 MiB).',
   invalid_name: 'El nombre del archivo no es válido.',
   mime_not_allowed: 'Tipo de archivo no permitido.',
   extension_mismatch: 'La extensión del archivo no coincide con su tipo.',
@@ -150,4 +152,17 @@ export function normalizeDisplayName(
     .trim()
     .slice(0, 200)
   return cleaned || fallback
+}
+
+export const INLINE_DOCUMENT_BYTES = 3 * 1024 * 1024
+export const IMAGE_PDF_ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif'
+export const OFFICE_ACCEPT = IMAGE_PDF_ACCEPT + ',.doc,.docx,.xls,.xlsx'
+
+export function isHeifImage(bytes: Uint8Array) {
+  return (
+    bytes.length >= 12 &&
+    /^ftyp(heic|heix|heim|heis|mif1|msf1)$/.test(
+      String.fromCharCode(...Array.from(bytes.subarray(4, 12)))
+    )
+  )
 }

@@ -91,9 +91,13 @@ function docFormData(
   opts: { name?: string; type?: string; category?: string; bytes?: number } = {}
 ) {
   const fd = new FormData()
-  const file = new File([new Uint8Array(opts.bytes ?? 100)], opts.name ?? 'contrato.pdf', {
-    type: opts.type ?? 'application/pdf',
-  })
+  const file = new File(
+    [Buffer.from('%PDF-'.padEnd(opts.bytes ?? 100))],
+    opts.name ?? 'contrato.pdf',
+    {
+      type: opts.type ?? 'application/pdf',
+    }
+  )
   fd.set('file', file)
   fd.set('category', opts.category ?? 'CONTRATO_FINAL')
   fd.set('name', 'Contrato')

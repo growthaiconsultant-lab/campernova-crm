@@ -1,4 +1,5 @@
 'use server'
+import { receiveDocument } from '@/lib/storage/document-transfer'
 import { createHash, randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
@@ -17,10 +18,7 @@ import {
 } from '@/lib/operational-documents'
 import { getSupabaseAdminClient } from '@/lib/supabase/admin'
 import { safeDocumentObjectPath, DocumentValidationError } from '@/lib/storage/private-documents'
-import {
-  MAX_OPERATIONAL_DOCUMENT_BYTES,
-  OPERATIONAL_STORAGE_TIMEOUT_MS,
-} from '@/lib/operations-limits'
+import { OPERATIONAL_STORAGE_TIMEOUT_MS } from '@/lib/operations-limits'
 import { OperationalError, operationFingerprint } from '@/lib/operational-deliveries'
 import { withLockedRoots, isLockError } from '@/lib/locking'
 
@@ -93,10 +91,13 @@ export async function uploadOperationalDocument(raw: unknown, fd: FormData) {
   const parsed = operationalDocumentInput.safeParse(raw)
   if (!parsed.success)
     return { ok: false as const, error: 'Selecciona destino, categoría y nombre del documento.' }
-  const input = parsed.data,
-    file = fd.get('file')
-  if (!(file instanceof File) || file.size > MAX_OPERATIONAL_DOCUMENT_BYTES)
-    return { ok: false as const, error: 'Selecciona un archivo de hasta 3 MiB.' }
+  const input = parsed.data
+  const received = await receiveDocument(fd, actor.id, {
+    kind: input.target.type,
+    id: input.target.id,
+  })
+  if (!received.ok) return received
+  const file = received.file
   let path: string | undefined
   try {
     const bytes = await file.arrayBuffer(),

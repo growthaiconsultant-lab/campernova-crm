@@ -182,7 +182,7 @@ describe('OPS-1 actions: autorización y archivos privados', () => {
     mock.vehicle.count.mockResolvedValue(0)
     expect((await uploadOperationalDocument(request(), file())).ok).toBe(false)
     expect(
-      (await uploadOperationalDocument(request(), file('%PDF-' + 'x'.repeat(3 * 1024 * 1024)))).ok
+      (await uploadOperationalDocument(request(), file('%PDF-' + 'x'.repeat(25 * 1024 * 1024)))).ok
     ).toBe(false)
     expect(mock.admin).not.toHaveBeenCalled()
   })

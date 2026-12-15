@@ -39,6 +39,14 @@ async function main() {
       {
         name: 'next-browser-fixture',
         setup(plugin) {
+          plugin.onResolve({ filter: /documentos\/transfer-actions$/ }, ({ path }) => ({
+            path,
+            namespace: 'document-transfer',
+          }))
+          plugin.onLoad({ filter: /.*/, namespace: 'document-transfer' }, () => ({
+            contents:
+              'export const prepareDocumentTransfer=async()=>({ok:false,error:"No disponible en prueba"})',
+          }))
           plugin.onResolve({ filter: /^\.\.\/actions$/ }, (args) =>
             args.importer.endsWith('schedule-card.tsx')
               ? { path: args.path, namespace: 'schedule-fixture' }

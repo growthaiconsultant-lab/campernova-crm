@@ -1,5 +1,8 @@
 'use client'
 
+import { documentBody, transferError } from '@/lib/storage/document-client'
+import { OFFICE_ACCEPT } from '@/lib/storage/private-documents'
+import { DocumentProgress } from '@/components/document-progress'
 import { useState, useRef, useTransition } from 'react'
 import { uploadDeliveryDocument, deleteDeliveryDocument } from '../actions'
 import type { DeliveryDocumentCategory } from '@prisma/client'
@@ -35,31 +38,38 @@ export function DocumentsSection({ deliveryId, documents, isTerminal, isAdmin }:
   const [category, setCategory] = useState<DeliveryDocumentCategory>('CONTRATO_FINAL')
   const [docName, setDocName] = useState('')
 
-  function handleUpload(e: React.FormEvent) {
+  const operation = useRef<string>()
+  const [progress, setProgress] = useState<number | null>(null)
+  async function handleUpload(e: React.FormEvent) {
     e.preventDefault()
     const file = fileRef.current?.files?.[0]
-    if (!file) return
-
+    if (!file || uploading) return
     setUploading(true)
+    setProgress(null)
     setUploadError(null)
-
-    // El archivo se envía a la Server Action, que valida y sube server-side (sin subir a
-    // Storage desde el navegador con la clave anónima).
-    const formData = new FormData()
-    formData.set('file', file)
-    formData.set('category', category)
-    formData.set('name', docName.trim())
-
-    startTransition(async () => {
+    try {
+      operation.current ??= crypto.randomUUID()
+      const formData = await documentBody(
+        file,
+        { kind: 'delivery', id: deliveryId },
+        operation.current,
+        setProgress
+      )
+      formData.set('category', category)
+      formData.set('name', docName.trim())
       const res = await uploadDeliveryDocument(deliveryId, formData)
       if (!res.ok) {
-        setUploadError(res.error ?? 'Error al subir el archivo')
-      } else {
-        setDocName('')
-        if (fileRef.current) fileRef.current.value = ''
+        setUploadError(res.error)
+        return
       }
+      operation.current = undefined
+      setDocName('')
+      if (fileRef.current) fileRef.current.value = ''
+    } catch (error) {
+      setUploadError(transferError(error))
+    } finally {
       setUploading(false)
-    })
+    }
   }
 
   function handleDelete(docId: string) {
@@ -74,10 +84,15 @@ export function DocumentsSection({ deliveryId, documents, isTerminal, isAdmin }:
       {!isTerminal && (
         <form
           onSubmit={handleUpload}
-          className="space-y-4 rounded-xl border border-cn-line bg-white p-5"
+          data-sentry-mask
+          onChange={() => {
+            operation.current = undefined
+            setUploadError(null)
+          }}
+          className="ph-no-capture ph-mask space-y-4 rounded-xl border border-cn-line bg-white p-5"
         >
           <h3 className="text-sm font-semibold text-cn-ink-700">Adjuntar documento</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <fieldset disabled={uploading} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <label className="text-cn-ink-400 block text-xs font-medium">Categoría</label>
               <select
@@ -108,18 +123,26 @@ export function DocumentsSection({ deliveryId, documents, isTerminal, isAdmin }:
                 ref={fileRef}
                 type="file"
                 required
-                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx"
+                accept={OFFICE_ACCEPT}
                 className="h-9 w-full cursor-pointer rounded-lg border border-cn-line px-2 text-sm file:mr-2 file:border-0 file:bg-transparent file:text-xs file:font-medium focus:outline-none"
               />
             </div>
-          </div>
-          {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
+          </fieldset>
+          <p className="text-xs text-muted-foreground">
+            PDF, JPG, PNG, WebP, HEIC, HEIF, Word o Excel · Máximo 25 MiB.
+          </p>
+          {uploading && <DocumentProgress value={progress} />}
+          {uploadError && (
+            <p role="alert" className="text-sm text-red-600">
+              {uploadError}
+            </p>
+          )}
           <button
             type="submit"
             disabled={uploading || isPending}
             className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
           >
-            {uploading ? 'Subiendo…' : 'Adjuntar'}
+            {uploading ? 'Subiendo…' : uploadError ? 'Reintentar' : 'Adjuntar'}
           </button>
         </form>
       )}
