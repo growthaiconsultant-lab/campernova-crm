@@ -19,10 +19,15 @@ export default async function CaptacionesPage({
 
   const [captures, agents] = await Promise.all([
     db.vehicleCapture.findMany({
+      where: {
+        sellerLead: {
+          isNot: { OR: [{ status: 'DESCARTADO' }, { vehicle: { status: 'DESCARTADO' } }] },
+        },
+      },
       orderBy: { updatedAt: 'desc' },
       include: {
         assignedTo: { select: { name: true } },
-        sellerLead: { select: { vehicle: { select: { physicalArrivalAt: true } } } },
+        sellerLead: { select: { vehicle: { select: { physicalArrivalAt: true, plate: true } } } },
       },
     }),
     db.user.findMany({
@@ -42,6 +47,7 @@ export default async function CaptacionesPage({
     status: c.status,
     notes: c.notes,
     rejectionReason: c.rejectionReason,
+    plate: c.sellerLead?.vehicle?.plate,
     arrivalAt: c.sellerLead?.vehicle?.physicalArrivalAt?.toISOString() ?? null,
     visitScheduledAt: c.visitScheduledAt?.toISOString() ?? null,
     entradaScheduledAt: c.entradaScheduledAt ? c.entradaScheduledAt.toISOString() : null,

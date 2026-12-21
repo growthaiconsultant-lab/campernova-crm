@@ -9,7 +9,7 @@ import { completedSalesQuery } from '@/lib/completed-sales'
 import { BuyerPostventa } from '@/components/buyer-postventa'
 import { buyerPostventaSummary, buyerPostventaDetail } from '@/lib/buyer-postventa'
 import { BuyerTrackedVehicles, type TrackedVehicle } from '@/components/buyer-tracked-vehicles'
-import { vehicleLabel } from '@/lib/display'
+import { vehicleLabel, crmVehicleLabel } from '@/lib/display'
 import { BuyerLeadEditForm } from './buyer-lead-edit-form'
 import { buyerSourceLabel, isBuyerSource } from '@/lib/buyer-source'
 import { LandingAttribution } from '@/components/landing-attribution'
@@ -195,7 +195,9 @@ export default async function FichaCompradorPage({
           offers: {
             orderBy: { createdAt: 'desc' },
             include: {
-              vehicle: { select: { brand: true, model: true, year: true, sellerLeadId: true } },
+              vehicle: {
+                select: { brand: true, model: true, year: true, plate: true, sellerLeadId: true },
+              },
             },
           },
         },
@@ -437,7 +439,7 @@ export default async function FichaCompradorPage({
     status: o.status,
     reservedUntil: o.reservedUntil ? o.reservedUntil.toISOString() : null,
     notes: o.notes,
-    counterpartLabel: vehicleLabel(o.vehicle),
+    counterpartLabel: crmVehicleLabel(o.vehicle),
     counterpartHref: `/vendedores/${o.vehicle.sellerLeadId}`,
   }))
 

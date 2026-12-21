@@ -78,9 +78,17 @@ async function main() {
               ? { path: args.path, namespace: 'capture-actions' }
               : undefined
           )
+          plugin.onResolve({ filter: /^\.\/link-actions$/ }, () => ({
+            path: 'link-actions',
+            namespace: 'capture-link',
+          }))
+          plugin.onLoad({ filter: /.*/, namespace: 'capture-link' }, () => ({
+            contents:
+              'export const searchCaptureVehicles=(q)=>window.captureFixture.search(q); export const linkCaptureVehicle=(input)=>window.captureFixture.link(input)',
+          }))
           plugin.onLoad({ filter: /.*/, namespace: 'capture-actions' }, () => ({
             contents:
-              'export const registerCaptureArrival=(id)=>window.captureFixture.arrive(id);export const createCapture=(...args)=>window.captureFixture.create(...args);export const updateCaptureStatus=(...args)=>window.captureFixture.status(...args);export const scheduleEntrada=(...args)=>window.captureFixture.schedule(...args);export const updateCapture=()=>({});export const convertCaptureToSellerLead=()=>({sellerLeadId:"seller-demo"})',
+              'export const registerCaptureArrival=(id)=>window.captureFixture.arrive(id);export const createCapture=(...args)=>window.captureFixture.create(...args);export const updateCaptureStatus=(...args)=>window.captureFixture.status(...args);export const scheduleEntrada=(...args)=>window.captureFixture.schedule(...args);export const updateCapture=()=>({});export const convertCaptureToSellerLead=(id,intent)=>window.captureFixture.convert(id,intent)',
           }))
           plugin.onResolve({ filter: /^\.\/(actions|rv-suggest-actions)$/ }, (args) =>
             args.importer.endsWith('vehicle-edit-form.tsx')

@@ -278,6 +278,10 @@ it('encuentra descartes del vehículo o de su vendedor desde las acciones de fic
     for (const v of [bySeller, both, pending])
       expect(await discardSellerLead(v.sellerLeadId)).toEqual({ error: null })
     expect(await ids()).toEqual([bySeller.id, byVehicle.id, both.id].sort())
+    for (const status of ['', 'NUEVO']) {
+      const current = await query({ brand: group, status })
+      expect(current.vehicles.map((v) => v.id)).toEqual([ordinary.id])
+    }
     const filtered = await query({ ...params, priceState: 'missing' })
     expect(filtered.total).toBe(1)
     expect(filtered.vehicles[0]).toMatchObject({
@@ -292,6 +296,9 @@ it('encuentra descartes del vehículo o de su vendedor desde las acciones de fic
     expect(html).toContain(bySeller.sellerLeadId)
     expect(html).not.toContain(ordinary.sellerLeadId)
     expect(await advanceLeadStatus(bySeller.sellerLeadId, 'CONTACTADO')).toEqual({ error: null })
+    expect((await query({ brand: group })).vehicles.map((v) => v.id).sort()).toEqual(
+      [ordinary.id, bySeller.id].sort()
+    )
     expect(await ids()).toEqual([byVehicle.id, both.id].sort())
   } finally {
     actor.id = ''

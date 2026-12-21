@@ -151,8 +151,10 @@ export async function updateSellerLead(leadId: string, data: unknown) {
 
   revalidatePath(`/vendedores/${leadId}`)
   revalidatePath('/vendedores')
-  if (statusChanging && (status === 'DESCARTADO' || currentLead.status === 'DESCARTADO'))
+  if (statusChanging && (status === 'DESCARTADO' || currentLead.status === 'DESCARTADO')) {
     revalidatePath('/vehiculos')
+    revalidatePath('/captaciones')
+  }
   return { ok: true }
 }
 
@@ -494,8 +496,7 @@ export async function forcePublishVehicle(
 
 /**
  * Descarta un vendedor: decisión COMERCIAL que lleva el lead al estado terminal `DESCARTADO`
- * con un motivo estructurado opcional. NO archiva, NO oculta el registro de las bandejas y NO elimina
- * datos. El nombre `archive*` queda reservado para el archivado real (aún no implementado).
+ * con un motivo opcional. Las vistas habituales lo ocultan sin archivar ni borrar historial.
  */
 export async function discardSellerLead(
   leadId: string,
@@ -541,6 +542,7 @@ export async function discardSellerLead(
 
   revalidatePath(`/vendedores/${leadId}`)
   revalidatePath('/vendedores')
+  revalidatePath('/captaciones')
   revalidatePath('/vehiculos')
   return { error: null }
 }

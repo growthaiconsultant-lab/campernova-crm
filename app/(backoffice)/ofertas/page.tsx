@@ -1,6 +1,6 @@
 import { db } from '@/lib/db'
 import { requireAgente } from '@/lib/auth'
-import { personLabel, vehicleLabel } from '@/lib/display'
+import { personLabel, crmVehicleLabel } from '@/lib/display'
 import { OffersList } from './offers-list'
 
 export default async function OfertasPage({ searchParams }: { searchParams: { vista?: string } }) {
@@ -15,7 +15,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: { vi
       reservedUntil: true,
       updatedAt: true,
       rejectionReason: true,
-      vehicle: { select: { id: true, brand: true, model: true, year: true } },
+      vehicle: { select: { id: true, brand: true, model: true, year: true, plate: true } },
       buyerLead: { select: { id: true, name: true } },
     },
   })
@@ -27,7 +27,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: { vi
     reservedUntil: o.reservedUntil?.toISOString() ?? null,
     updatedAt: o.updatedAt.toISOString(),
     rejectionReason: o.rejectionReason,
-    vehicle: vehicleLabel(o.vehicle, { withId: true }),
+    vehicle: crmVehicleLabel(o.vehicle, { withId: true }),
     buyer: personLabel(o.buyerLead.name, { role: 'Comprador sin identificar', id: o.buyerLead.id }),
     buyerId: o.buyerLead.id,
   }))

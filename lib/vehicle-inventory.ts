@@ -1,4 +1,4 @@
-import { vehicleSearchSql } from './commercial-search'
+import { notDiscardedSql, vehicleSearchSql } from './commercial-search'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { ACTIVE_DELIVERY_STATUSES, ACTIVE_OFFER_STATUSES } from './lead-archiving/domain'
 import { listMissingRequirements } from './vehicle-legal/validate'
@@ -7,10 +7,11 @@ import {
   PUBLICACION_REQUIERE_FOTOS_CATEGORIZADAS,
   countPhotosByCategory,
 } from './vehicle-legal/config'
-import { admittedSellerWhere, admittedVehicleWhere } from './seller-intake'
+import { admittedSellerWhere } from './seller-intake'
 import { eligibleBuyerCounterpartMatchWhere } from './matching'
 import {
   criteriaKeys,
+  emptyCriteria,
   inventoryError,
   type InventoryCriteria,
   type InventoryOrder,
@@ -25,7 +26,10 @@ function filteredInventory(c: InventoryCriteria) {
   if (c.type) conditions.push(Prisma.sql`v.type = ${c.type}::"VehicleType"`)
   if (c.status === 'DESCARTADO') {
     conditions.push(Prisma.sql`(v.status = 'DESCARTADO' OR s.status = 'DESCARTADO')`)
-  } else if (c.status) conditions.push(Prisma.sql`v.status = ${c.status}::"VehicleStatus"`)
+  } else {
+    conditions.push(notDiscardedSql)
+    if (c.status) conditions.push(Prisma.sql`v.status = ${c.status}::"VehicleStatus"`)
+  }
   if (c.origin) conditions.push(Prisma.sql`s.canal = ${c.origin}::"LeadCanal"`)
   if (c.yearMin) conditions.push(Prisma.sql`v.year >= ${Number(c.yearMin)}`)
   if (c.yearMax) conditions.push(Prisma.sql`v.year <= ${Number(c.yearMax)}`)
@@ -56,7 +60,12 @@ export function readVehicleInventory(
   const error = inventoryError(criteria)
   return db.$transaction(
     async (tx) => {
-      const inventoryTotal = await tx.vehicle.count({ where: admittedVehicleWhere })
+      const scope = filteredInventory({
+        ...emptyCriteria,
+        status: criteria.status === 'DESCARTADO' ? 'DESCARTADO' : '',
+      })
+      const [count] = await tx.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n ${scope}`
+      const inventoryTotal = Number(count.n)
       const filtered = criteriaKeys.some((key) => criteria[key] !== '')
       const from = error ? Prisma.empty : filteredInventory(criteria)
       let total = inventoryTotal

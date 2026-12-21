@@ -68,3 +68,21 @@ describe('seller list against PostgreSQL', () => {
     expect(html).toContain('1–1 de 1 vendedores')
   })
 })
+
+it('oculta vendedores descartados en gestión y permite recuperarlos con el filtro', async () => {
+  const id = ids[2]
+  await db.sellerLead.update({ where: { id }, data: { status: 'DESCARTADO' } })
+  try {
+    const active = renderToStaticMarkup(
+      await VendedoresPage({ searchParams: { q: marker, view: 'todos' } })
+    )
+    const history = renderToStaticMarkup(
+      await VendedoresPage({ searchParams: { q: marker, status: 'DESCARTADO' } })
+    )
+    expect(active).not.toContain('/vendedores/' + id)
+    expect(history).toContain('/vendedores/' + id)
+    expect(history).not.toContain('/vendedores/' + ids[0])
+  } finally {
+    await db.sellerLead.update({ where: { id }, data: { status: 'NUEVO' } })
+  }
+})

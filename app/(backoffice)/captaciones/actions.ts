@@ -1,5 +1,6 @@
 'use server'
 
+import { z } from 'zod'
 import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { registerPhysicalArrival } from '../vendedores/[id]/entry-actions'
@@ -93,7 +94,7 @@ export async function updateCaptureStatus(
   if (!isValidCaptureStatus(status)) return { error: 'Estado no válido' }
 
   if (status === 'CONVERTIDO')
-    return { error: 'Crea la ficha de vendedor para convertir la captación.' }
+    return { error: 'Vincula o crea la ficha de vendedor para convertir la captación.' }
   if (status === 'ENTRADA_AGENDADA' || status === 'VISITA_CONFIRMADA')
     return { error: 'Indica la fecha y hora para agendar la entrada.' }
 
@@ -158,9 +159,17 @@ export async function scheduleEntrada(
  * está convertida, devuelve el lead existente. El comercial completa la ficha.
  */
 export async function convertCaptureToSellerLead(
-  id: string
-): Promise<{ error?: string; sellerLeadId?: string }> {
+  id: string,
+  intent: 'create'
+): Promise<{ error?: string; sellerLeadId?: string; existing?: boolean }> {
   const actor = await requireAgente()
+  if (
+    !z
+      .object({ id: z.string().trim().min(1).max(128), intent: z.literal('create') })
+      .safeParse({ id, intent }).success
+  ) {
+    return { error: 'Elige expresamente si quieres vincular una ficha o crear una nueva.' }
+  }
 
   const capture = await db.vehicleCapture.findUnique({
     where: { id },
@@ -180,7 +189,7 @@ export async function convertCaptureToSellerLead(
   if (!capture) return { error: 'Captación no encontrada' }
   if (capture.sellerLeadId) {
     // Ya convertida → idempotente, devuelve el lead existente
-    return { sellerLeadId: capture.sellerLeadId }
+    return { sellerLeadId: capture.sellerLeadId, existing: true }
   }
 
   const { brand, model } = splitCaptureTitle(capture.title)
@@ -259,6 +268,8 @@ export async function convertCaptureToSellerLead(
 
   revalidatePath('/captaciones')
   revalidatePath('/vendedores')
+  revalidatePath('/vehiculos')
+  revalidatePath('/calendario')
   return { sellerLeadId: result.sellerLeadId }
 }
 

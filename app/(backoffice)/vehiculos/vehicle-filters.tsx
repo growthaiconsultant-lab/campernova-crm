@@ -135,7 +135,7 @@ function InventoryFilterForm({ applied, order }: FilterProps) {
               />
             </label>
             {select('type', 'Tipo', 'Todos los tipos', inventoryTypes)}
-            {select('status', 'Estado del vehículo', 'Todos los estados', inventoryStatuses)}
+            {select('status', 'Estado del vehículo', 'Sin descartados', inventoryStatuses)}
             {select('priceState', 'Precio de venta', 'Todos', inventoryPriceStates)}
             {numeric('priceMax', 'Precio de venta máx. (€)')}
           </div>

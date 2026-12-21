@@ -51,3 +51,11 @@ export function personLabel(
 export function initialOf(text: string | null | undefined): string {
   return (text ?? '').trim().charAt(0).toUpperCase() || '?'
 }
+
+/** Identificación interna. El catálogo y las comunicaciones mantienen vehicleLabel sin matrícula. */
+export function crmVehicleLabel(
+  v: Parameters<typeof vehicleLabel>[0] & { plate?: string | null },
+  opts: { withId?: boolean } = {}
+) {
+  return [vehicleLabel(v, opts), v.plate?.trim()].filter(Boolean).join(' · ')
+}
