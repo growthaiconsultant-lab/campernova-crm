@@ -199,7 +199,7 @@ async function main() {
           plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path }) => ({
             contents:
               path === 'fixture-search'
-                ? 'export async function globalSearch() { return {compradores:[],vendedores:[],vehiculos:[],captaciones:[]} }'
+                ? 'export async function globalSearch(q) { if (window.searchFixture) return window.searchFixture(q); return {compradores:[],vendedores:[],vehiculos:[],captaciones:[]} }'
                 : path === 'fixture-lost'
                   ? 'export function markBuyerLeadLost() { throw Error("La prueba de cancelación no debe guardar") }'
                   : path === 'buyer-actions'

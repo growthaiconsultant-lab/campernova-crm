@@ -128,7 +128,8 @@ function InventoryFilterForm({ applied, order }: FilterProps) {
               <Input
                 type="search"
                 maxLength={200}
-                placeholder="Marca, modelo o matrícula"
+                placeholder="Marca, modelo, matrícula o propietario"
+                title="Combina marca, modelo, matrícula, año, bastidor, propietario o referencia"
                 value={draft.brand}
                 onChange={(e) => field('brand', e.target.value)}
               />

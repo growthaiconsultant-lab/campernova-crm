@@ -22,6 +22,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResults | null>(null)
+  const [failed, setFailed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [requestGate] = useState(createLatestSearchRequest)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -48,6 +49,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
       requestGate.invalidate()
       if (timer.current) clearTimeout(timer.current)
       timer.current = null
+      setFailed(false)
       setQuery('')
       setResults(null)
       setLoading(false)
@@ -67,8 +69,9 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
       const requestId = requestGate.begin()
       if (timer.current) clearTimeout(timer.current)
       timer.current = null
+      setFailed(false)
+      setResults(null)
       if (value.trim().length < 2) {
-        setResults(null)
         setLoading(false)
         return
       }
@@ -79,7 +82,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
           const res = await globalSearch(value)
           if (requestGate.isCurrent(requestId)) setResults(res)
         } catch {
-          if (requestGate.isCurrent(requestId)) setResults(null)
+          if (requestGate.isCurrent(requestId)) setFailed(true)
         } finally {
           if (requestGate.isCurrent(requestId)) setLoading(false)
         }
@@ -154,8 +157,10 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
                   setQuery(e.target.value)
                   search(e.target.value)
                 }}
-                placeholder="Buscar compradores, vendedores, vehículos, matrículas…"
-                className="flex-1 bg-transparent font-hanken text-[14px] text-ink outline-none placeholder:text-ink3"
+                aria-label="Buscar en el CRM"
+                maxLength={200}
+                placeholder="Cliente, marca, modelo, matrícula o referencia…"
+                className="min-w-0 flex-1 bg-transparent font-hanken text-[14px] text-ink outline-none placeholder:text-ink3"
               />
               <kbd className="rounded-[5px] border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink3">
                 ESC
@@ -163,12 +168,26 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
             </div>
 
             {/* Resultados */}
-            <div className="max-h-[52vh] overflow-y-auto">
+            <div className="max-h-[52vh] overflow-y-auto" aria-live="polite">
               {query.trim().length < 2 ? (
                 <p className="px-4 py-6 text-center font-hanken text-[13px] text-ink3">
-                  Escribe al menos 2 caracteres para buscar.
+                  Escribe al menos 2 caracteres. Puedes combinar marca, modelo y propietario o
+                  buscar por teléfono, correo, año, bastidor o referencia de ficha.
                 </p>
-              ) : results && total === 0 && !loading ? (
+              ) : loading ? (
+                <p className="px-4 py-6 text-center text-sm text-ink3">Buscando…</p>
+              ) : failed ? (
+                <div className="px-4 py-6 text-center text-sm text-ink">
+                  No se ha podido completar la búsqueda.{' '}
+                  <button
+                    type="button"
+                    className="text-brand underline"
+                    onClick={() => search(query)}
+                  >
+                    Reintentar
+                  </button>
+                </div>
+              ) : results && total === 0 ? (
                 <p className="px-4 py-6 text-center font-hanken text-[13px] text-ink3">
                   Sin resultados para «{query}».
                 </p>
@@ -192,7 +211,9 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
                           <span className="truncate font-hanken text-[13px] font-semibold text-ink">
                             {h.label}
                           </span>
-                          <span className="shrink-0 font-mono text-[11px] text-ink3">{h.sub}</span>
+                          <span className="max-w-[52%] shrink-0 truncate font-mono text-[11px] text-ink3">
+                            {h.sub}
+                          </span>
                         </Link>
                       ))}
                     </div>

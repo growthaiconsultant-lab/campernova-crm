@@ -33,6 +33,8 @@ it('valida intervalos, enums y números completos, incluido un límite cero', ()
     })
   ).toBeNull()
   for (const input of [
+    { brand: 'ford\0' },
+    { brand: 'a'.repeat(201) },
     { priceMax: '3e2' },
     { yearMin: '2020abc' },
     { priceMax: '-1' },
