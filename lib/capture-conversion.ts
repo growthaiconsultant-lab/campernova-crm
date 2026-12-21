@@ -71,7 +71,11 @@ export async function convertCaptureTx(
   // 1) CAS: reclama la captación aún sin vincular (solo si sigue sin vendedor). count 0 →
   //    ya fue convertida o hay una conversión concurrente en curso → conflicto.
   const claim = await tx.vehicleCapture.updateMany({
-    where: { id: p.captureId, sellerLeadId: null },
+    where: {
+      id: p.captureId,
+      sellerLeadId: null,
+      status: { notIn: ['RECHAZADO', 'CONVERTIDO', 'SIN_INTERES'] },
+    },
     data: { status: 'CONVERTIDO' },
   })
   if (claim.count === 0) throw new ConversionConflictError('capture')

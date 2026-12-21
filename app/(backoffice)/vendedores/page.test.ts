@@ -87,6 +87,7 @@ describe('seller list', () => {
       id: 'unit-a',
       brand: 'Ford',
       model: 'Nugget',
+      plate: '0000XYZ',
       year: 2020,
       type: 'CAMPER',
       status: 'NUEVO',
@@ -112,6 +113,7 @@ describe('seller list', () => {
       expect(view).toMatch(/Abrir galería de Ford [^"]+3 fotos/)
       expect(view).toMatch(/Abrir galería de Fiat [^"]+0 fotos/)
       expect(view).toContain('alt="Portada Ford"')
+      expect(view).toContain('Ford Nugget (2020) · 0000XYZ')
       expect(view).toContain('href="/vendedores/seller-c"')
       for (const link of view.match(/<a\b[^>]*>[\s\S]*?<\/a>/g) ?? [])
         expect(link).not.toContain('Abrir galería')

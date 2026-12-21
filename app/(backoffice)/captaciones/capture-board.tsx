@@ -32,7 +32,7 @@ export function CaptureBoard({
 }: {
   cards: CaptureCardData[]
   agents: Agent[]
-  onArrival: (card: CaptureCardData) => void
+  onArrival: (card: CaptureCardData, linkOnly?: boolean) => void
   focusId?: string | null
 }) {
   const router = useRouter()
@@ -62,6 +62,10 @@ export function CaptureBoard({
     const card = cards.find((c) => c.id === id)
     if (!card || card.arrivalAt) return
     if (target === 'EN_STOCK') {
+      if (card.status === 'SIN_INTERES') {
+        setNotice('Reactiva la captación antes de registrar su llegada.')
+        return
+      }
       setNotice(null)
       onArrival(card)
       return
@@ -174,7 +178,12 @@ export function CaptureBoard({
                         dragId === c.id && 'opacity-60'
                       )}
                     >
-                      <CaptureCard onArrival={onArrival} c={c} agents={agents} focused={focusId === c.id} />
+                      <CaptureCard
+                        onArrival={onArrival}
+                        c={c}
+                        agents={agents}
+                        focused={focusId === c.id}
+                      />
                     </div>
                   ))
                 )}

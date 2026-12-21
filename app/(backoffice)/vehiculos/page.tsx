@@ -60,7 +60,8 @@ export default async function VehiculosPage({ searchParams }: { searchParams: In
         </h1>
         <p className="mt-1 font-hanken text-[13.5px] text-ink2">
           <b className="text-ink">{total}</b> {total === 1 ? 'vehículo' : 'vehículos'}
-          {filtered && ` de ${inventoryTotal} en el inventario`}
+          {filtered &&
+            ` de ${inventoryTotal} ${criteria.status === 'DESCARTADO' ? 'descartados' : 'en el inventario'}`}
         </p>
       </div>
 
@@ -126,6 +127,11 @@ export default async function VehiculosPage({ searchParams }: { searchParams: In
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="min-w-0 font-hanken text-sm font-semibold leading-tight text-ink">
                       {vehicleLabel(v)}
+                      {v.plate && (
+                        <span className="ml-1 inline-block whitespace-nowrap rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold">
+                          {v.plate}
+                        </span>
+                      )}
                     </span>
                     <span className="shrink-0 text-right text-sm font-semibold text-ink">
                       {v.salePrice != null
@@ -138,7 +144,6 @@ export default async function VehiculosPage({ searchParams }: { searchParams: In
                       {v.type ? (inventoryTypes[v.type] ?? v.type) : 'Sin tipo'}
                       {v.km != null ? ` · ${v.km.toLocaleString('es-ES')} km` : ''}
                     </span>
-                    {v.plate && <span className="font-mono">{v.plate}</span>}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink2">
                     <span className="inline-flex items-center gap-1 font-medium">

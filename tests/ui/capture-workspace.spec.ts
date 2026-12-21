@@ -26,7 +26,7 @@ test('separa los estados, filtra y muestra el siguiente paso correcto', async ({
   await card.getByLabel('Cambiar etapa').selectOption('ENTRADA_AGENDADA')
   await card.getByLabel('Fecha y hora de la cita').fill('2027-01-15T12:00')
   await card.getByRole('button', { name: 'Guardar cita' }).click()
-  const createSeller = card.getByRole('button', { name: 'Crear ficha vendedor' })
+  const createSeller = card.getByRole('button', { name: 'Vincular o crear ficha' })
   await expect(createSeller).toBeVisible()
   // Una etiqueta partida en dos líneas superaría la altura compacta de la tarjeta.
   await createSeller.scrollIntoViewIfNeeded()
@@ -101,7 +101,7 @@ test('confirma la recepción de una ficha vinculada antes de pasarla a stock', a
   await expect(page.getByRole('article', { name: 'Vehículo convertido' })).toBeVisible()
 })
 
-test('soltar en stock pide confirmar la creación de ficha y la llegada', async ({
+test('soltar en stock permite vincular una ficha manual antes de confirmar la llegada', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'chrome', 'En móvil se usa el botón de recepción.')
@@ -110,7 +110,38 @@ test('soltar en stock pide confirmar la creación de ficha y la llegada', async 
   await card.dragTo(stock)
   const dialog = page.getByRole('dialog', { name: 'Registrar llegada a la nave' })
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Crear ficha y confirmar llegada' }).click()
+  await expect(dialog.getByRole('button', { name: 'Crear ficha y confirmar llegada' })).toHaveCount(
+    0
+  )
+  await dialog.getByRole('button', { name: /Ford Transit/ }).click()
+  await expect(dialog.getByRole('link', { name: 'Revisar ficha' })).toHaveAttribute(
+    'href',
+    '/vendedores/manual'
+  )
+  await dialog.getByRole('button', { name: 'Vincular y confirmar llegada' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(card.getByText(/Recepción/)).toBeVisible()
+})
+
+test('cancelar no convierte y crear exige una segunda confirmación', async ({ page }) => {
+  const card = page.getByRole('article', { name: 'Camper en seguimiento' })
+  await card.getByLabel('Cambiar etapa').selectOption('ENTRADA_AGENDADA')
+  await card.getByLabel('Fecha y hora de la cita').fill('2027-01-15T12:00')
+  await card.getByRole('button', { name: 'Guardar cita' }).click()
+  await card.getByRole('button', { name: 'Vincular o crear ficha' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: /Ford Transit/ }).click()
+  await expect(dialog.getByRole('button', { name: 'Vincular ficha' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await card.getByRole('button', { name: 'Registrar llegada' }).click()
+  await dialog.getByRole('searchbox').fill('sin ficha')
+  await expect(dialog.getByText(/No hay coincidencias/)).toBeVisible()
+  await dialog.getByRole('button', { name: /No existe la ficha/ }).click()
+  await expect(card.getByText(/Recepción/)).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Crear ficha y confirmar llegada' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(card.getByRole('link', { name: 'Ver ficha del vendedor' })).toHaveAttribute(
+    'href',
+    '/vendedores/created'
+  )
 })

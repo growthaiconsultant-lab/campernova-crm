@@ -91,11 +91,42 @@ Object.assign(window, {
       render()
       return { id: 'nueva' }
     },
+    search: (q: string) =>
+      q === 'sin ficha'
+        ? []
+        : [
+            {
+              id: 'van-demo',
+              sellerLeadId: 'manual',
+              vehicle: 'Ford Transit · 0000ABC',
+              owner: 'Propietario de prueba',
+              received: false,
+              linked: false,
+            },
+          ],
+    link: ({ captureId, arrival }: { captureId: string; arrival: boolean }) => {
+      const index = cards.findIndex((c) => c.id === captureId)
+      cards[index] = {
+        ...cards[index],
+        sellerLeadId: 'manual',
+        plate: '0000ABC',
+        status: 'CONVERTIDO',
+        arrivalAt: arrival ? new Date().toISOString() : null,
+      }
+      render()
+      return { sellerLeadId: 'manual' }
+    },
+    convert: (id: string, intent: string) => {
+      if (intent !== 'create') throw Error('Falta decisión')
+      const target = cards.find((c) => c.id === id)!
+      target.sellerLeadId = 'created'
+      return { sellerLeadId: 'created' }
+    },
     arrive: (id: string) => {
       Object.assign(cards.find((card) => card.id === id)!, {
         arrivalAt: new Date().toISOString(),
         status: 'CONVERTIDO',
-        sellerLeadId: 'seller-demo',
+        sellerLeadId: cards.find((c) => c.id === id)!.sellerLeadId,
       })
       render()
       return {}

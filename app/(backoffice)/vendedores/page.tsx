@@ -1,6 +1,6 @@
 import { pendingSellerCalendarEvents, sellerSteps } from '@/lib/seller-agenda'
 import { SELLER_LEAD_STATUS_LABELS, VEHICLE_STATUS_LABELS } from '@/lib/state-machine'
-import { personLabel, vehicleLabel } from '@/lib/display'
+import { crmVehicleLabel, personLabel, vehicleLabel } from '@/lib/display'
 import Link from 'next/link'
 import { VehicleGalleryButton } from '@/components/vehicle-gallery-button'
 import { Plus } from 'lucide-react'
@@ -72,6 +72,9 @@ function buildWhere(
 ): Prisma.SellerLeadWhereInput {
   const conditions: Prisma.SellerLeadWhereInput[] = []
 
+  if (sp.status !== 'DESCARTADO') {
+    conditions.push({ status: { not: 'DESCARTADO' }, vehicle: { isNot: { status: 'DESCARTADO' } } })
+  }
   if (sp.q) {
     const q = sp.q.trim()
     conditions.push({
@@ -79,6 +82,7 @@ function buildWhere(
         { name: { contains: q, mode: 'insensitive' } },
         { email: { contains: q, mode: 'insensitive' } },
         { phone: { contains: q, mode: 'insensitive' } },
+        { vehicle: { plate: { contains: q, mode: 'insensitive' } } },
         { vehicle: { brand: { contains: q, mode: 'insensitive' } } },
         { vehicle: { model: { contains: q, mode: 'insensitive' } } },
       ],
@@ -146,7 +150,10 @@ const VIEWS = [
 
 export default async function VendedoresPage({ searchParams }: { searchParams: SearchParams }) {
   const currentUser = await requireAgente()
-  const view = leadListView(searchParams.view, 'mis-leads', searchParams.agentId)
+  const view =
+    searchParams.status === 'DESCARTADO'
+      ? 'todos'
+      : leadListView(searchParams.view, 'mis-leads', searchParams.agentId)
 
   const twoDaysAgo = new Date()
   twoDaysAgo.setDate(twoDaysAgo.getDate() - 2)
@@ -189,6 +196,7 @@ export default async function VendedoresPage({ searchParams }: { searchParams: S
             select: { url: true, altText: true },
           },
           _count: { select: { photos: true } },
+          plate: true,
           brand: true,
           model: true,
           year: true,
@@ -205,7 +213,8 @@ export default async function VendedoresPage({ searchParams }: { searchParams: S
   function viewUrl(v: string) {
     const sp = new URLSearchParams()
     if (searchParams.q) sp.set('q', searchParams.q)
-    if (searchParams.status) sp.set('status', searchParams.status)
+    if (searchParams.status && searchParams.status !== 'DESCARTADO')
+      sp.set('status', searchParams.status)
     if (searchParams.agentId && v !== 'mis-leads') sp.set('agentId', searchParams.agentId)
     sp.set('view', v)
     const qs = sp.toString()
@@ -288,7 +297,7 @@ export default async function VendedoresPage({ searchParams }: { searchParams: S
       cell: (l) =>
         l.vehicle ? (
           <div>
-            <div className="text-[12.5px] text-ink">{vehicleLabel(l.vehicle)}</div>
+            <div className="text-[12.5px] text-ink">{crmVehicleLabel(l.vehicle)}</div>
             <div className="mt-0.5 text-[11px] font-medium text-ink3">
               {[
                 l.vehicle.type === 'CAMPER'
@@ -414,7 +423,9 @@ export default async function VendedoresPage({ searchParams }: { searchParams: S
               </div>
               <div className="mt-0.5 font-hanken text-[11.5px] font-medium text-ink3">
                 {l.vehicle
-                  ? [vehicleLabel(l.vehicle), VEHICLE_STATUS_LABELS[l.vehicle.status]].join(' · ')
+                  ? [crmVehicleLabel(l.vehicle), VEHICLE_STATUS_LABELS[l.vehicle.status]].join(
+                      ' · '
+                    )
                   : 'Sin vehículo'}{' '}
                 · {CANAL_LABELS[l.canal]}
               </div>

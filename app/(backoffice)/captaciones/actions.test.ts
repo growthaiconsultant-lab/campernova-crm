@@ -50,17 +50,23 @@ beforeEach(() => {
 })
 
 describe('convertCaptureToSellerLead · validaciones e idempotencia', () => {
+  it('impide la conversión automática desde una pestaña antigua', async () => {
+    // @ts-expect-error simulamos el cliente anterior sin decisión explícita
+    expect(await convertCaptureToSellerLead('cap-1')).toHaveProperty('error')
+    expect(mockDb.vehicleCapture.findUnique).not.toHaveBeenCalled()
+  })
+
   it('error si la captación no existe', async () => {
     mockDb.vehicleCapture.findUnique.mockResolvedValue(null)
-    const res = await convertCaptureToSellerLead('nope')
+    const res = await convertCaptureToSellerLead('nope', 'create')
     expect(res).toEqual({ error: 'Captación no encontrada' })
     expect(convertCaptureTx).not.toHaveBeenCalled()
   })
 
   it('idempotente: si ya está convertida devuelve el lead existente sin tocar el servicio', async () => {
     mockDb.vehicleCapture.findUnique.mockResolvedValue({ ...capture, sellerLeadId: 's-existing' })
-    const res = await convertCaptureToSellerLead('cap-1')
-    expect(res).toEqual({ sellerLeadId: 's-existing' })
+    const res = await convertCaptureToSellerLead('cap-1', 'create')
+    expect(res).toEqual({ sellerLeadId: 's-existing', existing: true })
     expect(convertCaptureTx).not.toHaveBeenCalled()
   })
 })
@@ -68,7 +74,7 @@ describe('convertCaptureToSellerLead · validaciones e idempotencia', () => {
 describe('convertCaptureToSellerLead · conversión atómica', () => {
   it('invoca el servicio y ejecuta tasación/matching/revalidación tras el commit', async () => {
     mockDb.vehicleCapture.findUnique.mockResolvedValue({ ...capture })
-    const res = await convertCaptureToSellerLead('cap-1')
+    const res = await convertCaptureToSellerLead('cap-1', 'create')
     expect(res).toEqual({ sellerLeadId: 's1' })
 
     const [, params] = vi.mocked(convertCaptureTx).mock.calls[0]
@@ -90,7 +96,7 @@ describe('convertCaptureToSellerLead · conversión atómica', () => {
     mockDb.vehicleCapture.findUnique.mockResolvedValue({ ...capture })
     vi.mocked(convertCaptureTx).mockRejectedValue(new ConversionConflictError('capture'))
 
-    const res = await convertCaptureToSellerLead('cap-1')
+    const res = await convertCaptureToSellerLead('cap-1', 'create')
     expect(res).toEqual({ error: 'La captación ya ha sido convertida o su estado ha cambiado.' })
     expect(runAndSavePreliminaryValuation).not.toHaveBeenCalled()
     expect(revalidatePath).not.toHaveBeenCalled()
@@ -100,7 +106,7 @@ describe('convertCaptureToSellerLead · conversión atómica', () => {
     mockDb.vehicleCapture.findUnique.mockResolvedValue({ ...capture })
     vi.mocked(convertCaptureTx).mockRejectedValue(new Error('DB caída'))
 
-    await expect(convertCaptureToSellerLead('cap-1')).rejects.toThrow('DB caída')
+    await expect(convertCaptureToSellerLead('cap-1', 'create')).rejects.toThrow('DB caída')
     expect(runAndSavePreliminaryValuation).not.toHaveBeenCalled()
     expect(revalidatePath).not.toHaveBeenCalled()
   })

@@ -685,7 +685,11 @@ export default async function FichaVendedorPage({
               </div>
               <p className="mt-1 text-sm">
                 {v
-                  ? [vehicleLabel(v), v.km != null ? v.km.toLocaleString('es-ES') + ' km' : null]
+                  ? [
+                      vehicleLabel(v),
+                      v.plate,
+                      v.km != null ? v.km.toLocaleString('es-ES') + ' km' : null,
+                    ]
                       .filter(Boolean)
                       .join(' · ')
                   : 'Sin vehículo vinculado'}

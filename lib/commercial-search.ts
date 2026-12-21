@@ -63,13 +63,16 @@ export function vehicleSearchSql(query: string) {
   )
 }
 
+// LEFT JOIN para vendedores sin vehículo y captaciones aún sin vendedor.
+export const notDiscardedSql = Prisma.sql`s.status IS DISTINCT FROM 'DESCARTADO' AND v.status IS DISTINCT FROM 'DESCARTADO'`
+
 type BuyerHit = Pick<BuyerLead, 'id' | 'name' | 'phone'>
 type CaptureHit = Pick<VehicleCapture, 'id' | 'title' | 'phone' | 'sellerLeadId'>
 type VehicleHit = Pick<
   Vehicle,
   'id' | 'brand' | 'model' | 'year' | 'plate' | 'status' | 'sellerLeadId'
 >
-type SellerHit = Pick<Vehicle, 'brand' | 'model' | 'year'> & {
+type SellerHit = Pick<Vehicle, 'brand' | 'model' | 'year' | 'plate'> & {
   id: string
   name: string | null
   vehicleId: string | null
@@ -98,16 +101,19 @@ export async function readCommercialSearch(db: PrismaClient, query: string) {
       )
       ORDER BY b.updated_at DESC, b.id LIMIT 5`,
     db.$queryRaw<SellerHit[]>`
-      SELECT s.id, s.name, v.id AS "vehicleId", v.brand, v.model, v.year
+      SELECT s.id, s.name, v.id AS "vehicleId", v.brand, v.model, v.year, v.plate
       FROM seller_leads s LEFT JOIN vehicles v ON v.seller_lead_id = s.id
-      WHERE ${vehicleMatch} ORDER BY s.updated_at DESC, s.id LIMIT 5`,
+      WHERE ${notDiscardedSql} AND ${vehicleMatch} ORDER BY s.updated_at DESC, s.id LIMIT 5`,
     db.$queryRaw<VehicleHit[]>`
       SELECT v.id, v.brand, v.model, v.year, v.plate, v.status, v.seller_lead_id AS "sellerLeadId"
       FROM vehicles v JOIN seller_leads s ON s.id = v.seller_lead_id
-      WHERE ${vehicleMatch} ORDER BY v.updated_at DESC, v.id LIMIT 5`,
+      WHERE ${notDiscardedSql} AND ${vehicleMatch} ORDER BY v.updated_at DESC, v.id LIMIT 5`,
     db.$queryRaw<CaptureHit[]>`
       SELECT c.id, c.title, c.phone, c.seller_lead_id AS "sellerLeadId"
-      FROM vehicle_captures c WHERE ${captureMatch} ORDER BY c.updated_at DESC, c.id LIMIT 3`,
+      FROM vehicle_captures c
+      LEFT JOIN seller_leads s ON s.id = c.seller_lead_id
+      LEFT JOIN vehicles v ON v.seller_lead_id = s.id
+      WHERE ${notDiscardedSql} AND ${captureMatch} ORDER BY c.updated_at DESC, c.id LIMIT 3`,
   ])
   return { buyers, sellers, vehicles, captures }
 }

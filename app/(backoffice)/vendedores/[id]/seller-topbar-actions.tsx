@@ -94,9 +94,9 @@ export function SellerTopbarActions({ leadId, isTerminal }: Props) {
           <DialogHeader>
             <DialogTitle>Descartar vendedor</DialogTitle>
             <DialogDescription>
-              El contacto pasará a <strong>Descartado</strong>. Si tiene un vehículo, podrás
-              encontrarlo en Vehículos con el filtro «Descartados (vehículo o vendedor)». El motivo
-              es opcional. Puedes corregir el estado del contacto después.
+              El vendedor y su vehículo dejarán de aparecer en los listados habituales y en el
+              buscador. Se conserva el historial en Vehículos → Descartados. Puedes corregir el
+              estado del contacto después. El descarte no retira anuncios publicados.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

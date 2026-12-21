@@ -61,7 +61,11 @@ describe('convertCaptureTx · camino feliz', () => {
     expect(res).toEqual({ sellerLeadId: 's1', vehicleId: 'v1' })
     // CAS: reclama solo si sigue sin vendedor.
     expect(tx.vehicleCapture.updateMany).toHaveBeenCalledWith({
-      where: { id: 'cap-1', sellerLeadId: null },
+      where: {
+        id: 'cap-1',
+        sellerLeadId: null,
+        status: { notIn: ['RECHAZADO', 'CONVERTIDO', 'SIN_INTERES'] },
+      },
       data: { status: 'CONVERTIDO' },
     })
     expect(tx.sellerLead.create).toHaveBeenCalledWith({

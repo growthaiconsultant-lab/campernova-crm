@@ -3,7 +3,7 @@ import { readCommercialSearch, searchQuery } from '@/lib/commercial-search'
 
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
-import { personLabel, vehicleLabel } from '@/lib/display'
+import { crmVehicleLabel, personLabel, vehicleLabel } from '@/lib/display'
 
 /**
  * Búsqueda global (⌘K): compradores, vendedores, vehículos y captaciones por
@@ -45,7 +45,7 @@ export async function globalSearch(query: string): Promise<SearchResults> {
     vendedores: sellers.map((s) => ({
       id: s.id,
       label: personLabel(s.name, { role: 'Vendedor sin identificar', id: s.id }),
-      sub: s.vehicleId ? vehicleLabel(s) : 'Sin vehículo',
+      sub: s.vehicleId ? crmVehicleLabel(s) : 'Sin vehículo',
       href: `/vendedores/${s.id}`,
     })),
     vehiculos: vehicles.map((v) => ({

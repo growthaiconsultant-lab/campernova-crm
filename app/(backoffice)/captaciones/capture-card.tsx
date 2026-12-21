@@ -14,12 +14,7 @@ import {
   Phone,
   ListChecks,
 } from 'lucide-react'
-import {
-  convertCaptureToSellerLead,
-  scheduleEntrada,
-  updateCapture,
-  updateCaptureStatus,
-} from './actions'
+import { scheduleEntrada, updateCapture, updateCaptureStatus } from './actions'
 import {
   CAPTURE_STATUS_COLORS,
   CAPTURE_OPEN_STAGES,
@@ -43,6 +38,7 @@ export type CaptureCardData = {
   status: CaptureStatus
   notes: string | null
   rejectionReason: LostReason | null
+  plate?: string | null
   arrivalAt: string | null
   visitScheduledAt: string | null
   entradaScheduledAt: string | null
@@ -64,7 +60,7 @@ export function CaptureCard({
 }: {
   c: CaptureCardData
   agents: Agent[]
-  onArrival: (card: CaptureCardData) => void
+  onArrival: (card: CaptureCardData, linkOnly?: boolean) => void
   focused?: boolean
 }) {
   const router = useRouter()
@@ -79,7 +75,6 @@ export function CaptureCard({
   const [notes, setNotes] = useState(c.notes ?? '')
   const [phone, setPhone] = useState(c.phone ?? '')
   const [assignedToId, setAssignedToId] = useState(c.assignedToId ?? '')
-  const [converting, startConvert] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
   function changeStatus(next: CaptureStatus) {
@@ -116,15 +111,6 @@ export function CaptureCard({
         setScheduling(null)
         router.refresh()
       }
-    })
-  }
-
-  function convert() {
-    setError(null)
-    startConvert(async () => {
-      const res = await convertCaptureToSellerLead(c.id)
-      if (res.error) setError(res.error)
-      else if (res.sellerLeadId) router.push(`/vendedores/${res.sellerLeadId}`)
     })
   }
 
@@ -185,6 +171,7 @@ export function CaptureCard({
       {/* Título */}
       <p className="break-words font-hanken text-[14px] font-semibold leading-[1.25] text-ink">
         {c.title || 'Vehículo sin título'}
+        {c.plate && <span className="ml-1 inline-block font-mono text-xs">{c.plate}</span>}
       </p>
 
       {/* Teléfono (WhatsApp) + responsable */}
@@ -271,7 +258,11 @@ export function CaptureCard({
                     : c.listingUrl!
                 }
               >
-                {c.phone ? <MessageCircle size={14} aria-hidden /> : <ExternalLink size={14} aria-hidden />}
+                {c.phone ? (
+                  <MessageCircle size={14} aria-hidden />
+                ) : (
+                  <ExternalLink size={14} aria-hidden />
+                )}
                 {c.phone ? 'Abrir WhatsApp' : 'Abrir anuncio'}
               </a>
             ) : (
@@ -310,20 +301,19 @@ export function CaptureCard({
             <button
               type="button"
               className={primary}
-              onClick={convert}
-              disabled={converting}
-              aria-label={converting ? 'Creando ficha' : 'Crear ficha vendedor'}
-              title="Crear ficha de vendedor"
+              onClick={() => onArrival(c, true)}
+              aria-label="Vincular o crear ficha"
             >
               <FilePlus2 size={14} aria-hidden />
-              <span className="whitespace-nowrap">{converting ? 'Creando ficha…' : 'Crear ficha'}</span>
+              <span className="whitespace-nowrap">Elegir ficha</span>
             </button>
           )}
-          {!c.arrivalAt && (c.status === 'ENTRADA_AGENDADA' || (view === 'convertidas' && c.sellerLeadId)) && (
-            <button type="button" className={primary} onClick={() => onArrival(c)}>
-              <Check size={14} aria-hidden /> Registrar llegada
-            </button>
-          )}
+          {!c.arrivalAt &&
+            (c.status === 'ENTRADA_AGENDADA' || (view === 'convertidas' && c.sellerLeadId)) && (
+              <button type="button" className={primary} onClick={() => onArrival(c)}>
+                <Check size={14} aria-hidden /> Registrar llegada
+              </button>
+            )}
           {(view === 'convertidas' || view === 'stock') &&
             (c.sellerLeadId ? (
               <Link
