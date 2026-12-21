@@ -21,6 +21,7 @@ export const inventoryPageSize = 48
 
 function filteredInventory(c: InventoryCriteria) {
   const conditions = [
+    Prisma.sql`s.merged_into_id IS NULL`,
     Prisma.sql`s.intake_status = ${admittedSellerWhere.intakeStatus}::"SellerIntakeStatus"`,
   ]
   if (c.type) conditions.push(Prisma.sql`v.type = ${c.type}::"VehicleType"`)

@@ -1,3 +1,4 @@
+import { MergedHistory } from './fusionar/history'
 import { LeadSurveys } from '@/components/surveys/lead-surveys'
 import { surveyCursor } from '@/lib/surveys/responses'
 import { SellerPriceComparison } from '@/components/seller-price-comparison'
@@ -113,6 +114,14 @@ export default async function FichaVendedorPage({
     db.sellerLead.findUnique({
       where: { id: params.id },
       include: {
+        mergedSources: {
+          select: {
+            id: true,
+            archivedAt: true,
+            vehicle: { select: { brand: true, model: true, year: true, plate: true } },
+          },
+          orderBy: { archivedAt: 'desc' },
+        },
         vehicle: {
           include: {
             deliveries: completedSalesQuery,
@@ -194,6 +203,7 @@ export default async function FichaVendedorPage({
   ])
 
   if (!lead) notFound()
+  if (lead.mergedIntoId) return <MergedHistory id={lead.id} />
 
   const v = lead.vehicle
   const isAdmin = currentUser.role === 'ADMIN'
@@ -658,6 +668,24 @@ export default async function FichaVendedorPage({
   // ── Layout ─────────────────────────────────────────────────────────────────
   return (
     <div className="-mx-6 -mt-6 flex min-h-[calc(100%_+_1.5rem)] flex-col lg:-mb-6 lg:min-h-[calc(100%_+_3rem)]">
+      {!!lead.mergedSources?.length && (
+        <aside className="space-y-1 bg-muted px-5 py-3 text-sm">
+          <h2 className="font-semibold">Historial de fichas fusionadas</h2>
+          {lead.mergedSources.map((src) => (
+            <Link
+              className="block text-brand underline"
+              key={src.id}
+              href={'/vendedores/' + src.id}
+            >
+              {src.vehicle
+                ? [vehicleLabel(src.vehicle), src.vehicle.plate].filter(Boolean).join(' · ')
+                : 'Ficha'}{' '}
+              · #{src.id.slice(-8)} · {src.archivedAt?.toLocaleDateString('es-ES')} · Ver expediente
+              original
+            </Link>
+          ))}
+        </aside>
+      )}
       <SellerIntakePanel leadId={lead.id} status={lead.intakeStatus} />
       <header className="border-b border-border bg-card px-4 pt-4 sm:px-7 sm:pt-5">
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
@@ -748,7 +776,11 @@ export default async function FichaVendedorPage({
               </div>
             </details>
             {isAdmitted && (
-              <SellerTopbarActions leadId={lead.id} isTerminal={!nextLeadStatuses.length} />
+              <SellerTopbarActions
+                canMerge={!!v && !lead.archivedAt}
+                leadId={lead.id}
+                isTerminal={!nextLeadStatuses.length}
+              />
             )}
           </div>
         </div>

@@ -11,7 +11,11 @@ import {
 } from '../lib/deploy/migration-guard'
 
 const buyerMigration = '20261022170000_buyer_merge_identity'
-const mainMigrations = ['20261119120000_capture_stages', '20261120120000_buyer_followup_title']
+const mainMigrations = [
+  '20261119120000_capture_stages',
+  '20261120120000_buyer_followup_title',
+  '20261221170000_vehicle_merge',
+]
 async function main() {
   const trailers = process.env.VERCEL_GIT_COMMIT_MESSAGE?.split(/\r?\n/)
   const authorizedMigration =

@@ -20,6 +20,7 @@ async function main() {
       workday: 'tests/ui/workday-fixture.tsx',
       inspection: 'tests/ui/inspection-fixture.tsx',
       captures: 'tests/ui/capture-workspace-fixture.tsx',
+      vehicleMerge: 'tests/ui/vehicle-merge-fixture.tsx',
       vehicleInventory: 'tests/ui/vehicle-inventory-fixture.tsx',
       inventoryOperations: 'tests/ui/inventory-operations-fixture.tsx',
       sellerSale: 'tests/ui/seller-sale-fixture.tsx',
@@ -39,6 +40,15 @@ async function main() {
       {
         name: 'next-browser-fixture',
         setup(plugin) {
+          plugin.onResolve({ filter: /^\.\/actions$/ }, (args) =>
+            args.importer.endsWith('fusionar/workspace.tsx')
+              ? { path: 'vehicle-merge', namespace: 'merge' }
+              : undefined
+          )
+          plugin.onLoad({ filter: /.*/, namespace: 'merge' }, () => ({
+            contents:
+              'export const searchForMerge=(...args)=>window.mergeFixture.search(...args);export const previewMerge=x=>window.mergeFixture.preview(x);export const confirmMerge=x=>window.mergeFixture.confirm(x)',
+          }))
           plugin.onResolve({ filter: /documentos\/transfer-actions$/ }, ({ path }) => ({
             path,
             namespace: 'document-transfer',

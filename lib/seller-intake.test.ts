@@ -35,7 +35,9 @@ describe('seller intake · separación de bandejas', () => {
   })
 
   it('el inventario operativo exige un vendedor admitido', () => {
-    expect(admittedVehicleWhere).toEqual({ sellerLead: { intakeStatus: 'ADMITIDO' } })
+    expect(admittedVehicleWhere).toEqual({
+      sellerLead: { mergedIntoId: null, intakeStatus: 'ADMITIDO' },
+    })
   })
 
   it.each([
@@ -43,7 +45,7 @@ describe('seller intake · separación de bandejas', () => {
     ['PRO', 'Web admitida'],
   ] as const)('filtra el inventario admitido por origen %s', (canal, label) => {
     expect(buildAdmittedVehicleWhere(canal)).toEqual({
-      sellerLead: { intakeStatus: 'ADMITIDO', canal },
+      sellerLead: { mergedIntoId: null, intakeStatus: 'ADMITIDO', canal },
     })
     expect(VEHICLE_ORIGIN_LABELS[canal]).toBe(label)
   })

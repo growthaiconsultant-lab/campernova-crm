@@ -635,6 +635,12 @@ model KpiEvent {
 
 /// Lead de vendedor — persona que quiere vender su vehículo.
 model SellerLead {
+  // COM-44: archivo vinculado. Fecha y autor en archivedAt/archivedById.
+  mergedIntoId       String?            @map("merged_into_id")
+  mergeDetails       Json?              @map("merge_details")
+  mergedInto         SellerLead?        @relation("SellerMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedSources      SellerLead[]       @relation("SellerMerge")
+
   id                 String             @id @default(cuid())
   // CAP-1: captación progresiva — ningún campo de negocio es obligatorio al crear/editar.
   // La ausencia real se persiste como null (nunca placeholders). Los gates operativos (A2/A3/
@@ -688,6 +694,7 @@ model SellerLead {
   @@index([nextActionDueAt])
   @@index([archivedAt])
   @@index([intakeStatus, createdAt])
+  @@index([mergedIntoId])
   @@map("seller_leads")
 }
 

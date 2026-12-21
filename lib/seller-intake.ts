@@ -10,6 +10,7 @@ export const SELLER_INTAKE_LABELS: Record<SellerIntakeStatus, string> = {
 }
 
 export const admittedSellerWhere = {
+  mergedIntoId: null,
   intakeStatus: 'ADMITIDO',
 } satisfies Prisma.SellerLeadWhereInput
 

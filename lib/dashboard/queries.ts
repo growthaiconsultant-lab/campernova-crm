@@ -14,7 +14,7 @@ export async function getSellerLeadCounts(
   const groups = await db.sellerLead.groupBy({
     by: ['status'],
     _count: { _all: true },
-    where: filter.agentId ? { agentId: filter.agentId } : undefined,
+    where: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
   })
   return groups.map((g) => ({ status: g.status, count: g._count._all }))
 }
@@ -38,7 +38,9 @@ export async function getVehicleCounts(
   const groups = await db.vehicle.groupBy({
     by: ['status'],
     _count: { _all: true },
-    where: filter.agentId ? { sellerLead: { agentId: filter.agentId } } : undefined,
+    where: {
+      sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
+    },
   })
   return groups.map((g) => ({ status: g.status, count: g._count._all }))
 }

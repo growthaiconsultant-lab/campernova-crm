@@ -25,9 +25,10 @@ import { LOST_REASON_OPTIONS } from '@/lib/lost-reason'
 type Props = {
   leadId: string
   isTerminal: boolean
+  canMerge?: boolean
 }
 
-export function SellerTopbarActions({ leadId, isTerminal }: Props) {
+export function SellerTopbarActions({ leadId, isTerminal, canMerge }: Props) {
   const [discardOpen, setDiscardOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [notes, setNotes] = useState('')
@@ -74,6 +75,11 @@ export function SellerTopbarActions({ leadId, isTerminal }: Props) {
             <ExternalLink className="mr-2 h-3.5 w-3.5" />
             Abrir en nueva pestaña
           </DropdownMenuItem>
+          {canMerge && (
+            <DropdownMenuItem onSelect={() => router.push('/vendedores/' + leadId + '/fusionar')}>
+              Fusionar fichas
+            </DropdownMenuItem>
+          )}
           {!isTerminal && (
             <>
               <DropdownMenuSeparator />
