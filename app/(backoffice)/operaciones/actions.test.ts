@@ -107,8 +107,16 @@ describe('OPS-1 acciones operativas', () => {
       expect.objectContaining({
         take: 21,
         skip: 40,
+        where: expect.objectContaining({ sellerLead: { mergedIntoId: null } }),
         select: { id: true, brand: true, model: true, plate: true },
       })
+    )
+  })
+  it('excluye las fichas fusionadas de los destinatarios de operaciones', async () => {
+    mock.sellerLead.findMany.mockResolvedValue([])
+    await searchOperationalTargets({ type: 'sellerLead', query: '', page: 0 })
+    expect(mock.sellerLead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { mergedIntoId: null } })
     )
   })
   it('no consulta tipos ni páginas manipulados', async () => {

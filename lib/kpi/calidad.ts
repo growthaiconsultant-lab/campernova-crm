@@ -32,7 +32,9 @@ export async function getCalidadKpis(
   filter: DashboardFilter
 ): Promise<CalidadKpis> {
   const buyerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
-  const vehWhere = filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}
+  const vehWhere = {
+    sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
+  }
 
   const [buyers, vehicles, eventsTotal, eventsTraced, salesNoMargin] = await Promise.all([
     db.buyerLead.findMany({

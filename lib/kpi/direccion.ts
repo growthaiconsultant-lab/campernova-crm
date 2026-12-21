@@ -30,7 +30,9 @@ export async function getDireccionKpis(
   filter: DashboardFilter
 ): Promise<DireccionKpis> {
   const buyerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
-  const vehWhere = filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}
+  const vehWhere = {
+    sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
+  }
 
   const [
     activeBuyers,

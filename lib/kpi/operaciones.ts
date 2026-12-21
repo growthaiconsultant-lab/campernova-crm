@@ -65,7 +65,9 @@ export async function getOperacionesKpis(
   db: PrismaClient,
   filter: DashboardFilter
 ): Promise<OperacionesKpis> {
-  const vehWhere = filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}
+  const vehWhere = {
+    sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
+  }
   const now = new Date()
 
   const [statusGroups, prepVehicles, deliveries] = await Promise.all([

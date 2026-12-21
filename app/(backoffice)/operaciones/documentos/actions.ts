@@ -120,10 +120,12 @@ export async function uploadOperationalDocument(raw: unknown, fd: FormData) {
     // Comprueba existencia antes de cualquier uso privilegiado de Storage, sin gates comerciales.
     const exists =
       input.target.type === 'vehicle'
-        ? await db.vehicle.count({ where: { id: input.target.id } })
+        ? await db.vehicle.count({
+            where: { id: input.target.id, sellerLead: { mergedIntoId: null } },
+          })
         : input.target.type === 'buyerLead'
           ? await db.buyerLead.count({ where: { id: input.target.id } })
-          : await db.sellerLead.count({ where: { id: input.target.id } })
+          : await db.sellerLead.count({ where: { id: input.target.id, mergedIntoId: null } })
     if (!exists) throw new OperationalError('El destino seleccionado no existe.')
     path = safeDocumentObjectPath({
       prefix: 'operational',

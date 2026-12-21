@@ -269,7 +269,7 @@ async function getChannelCounts(
   canal: 'PRO' | 'CN',
   agentWhere: { agentId?: string }
 ): Promise<FunnelChannelData> {
-  const baseWhere = { canal: canal as 'PRO' | 'CN', ...agentWhere }
+  const baseWhere = { mergedIntoId: null, canal: canal as 'PRO' | 'CN', ...agentWhere }
 
   const [total, published, sold] = await Promise.all([
     database.sellerLead.count({ where: baseWhere }),

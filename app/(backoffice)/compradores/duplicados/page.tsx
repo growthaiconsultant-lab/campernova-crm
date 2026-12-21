@@ -23,7 +23,11 @@ export default async function LeadDuplicatesPage() {
       select,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     }),
-    db.sellerLead.findMany({ select, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    db.sellerLead.findMany({
+      where: { mergedIntoId: null },
+      select,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }),
   ])
   const sections = [
     { label: 'Compradores', path: 'compradores', rows: buyers },

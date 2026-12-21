@@ -46,8 +46,8 @@ export async function prepareDocumentTransfer(destination: unknown, metadata: un
         : kind === 'buyerLead'
           ? await db.buyerLead.count({ where: { id } })
           : kind === 'sellerLead'
-            ? await db.sellerLead.count({ where: { id } })
-            : await db.vehicle.count({ where: { id } })
+            ? await db.sellerLead.count({ where: { id, mergedIntoId: null } })
+            : await db.vehicle.count({ where: { id, sellerLead: { mergedIntoId: null } } })
     if (!exists)
       return {
         ok: false as const,

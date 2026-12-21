@@ -108,6 +108,7 @@ export type ProFunnel = {
 export async function getProFunnel(db: PrismaClient, filter: DashboardFilter): Promise<ProFunnel> {
   const baseWhere = {
     canal: 'PRO' as const,
+    mergedIntoId: null,
     ...(filter.agentId ? { agentId: filter.agentId } : {}),
   }
 

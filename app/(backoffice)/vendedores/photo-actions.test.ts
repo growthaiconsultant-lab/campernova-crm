@@ -16,11 +16,21 @@ const { mockDb } = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({ db: mockDb }))
 
 import { revalidatePath } from 'next/cache'
-import { setVehiclePhotoCategory } from './photo-actions'
+import { deleteVehiclePhoto, setVehiclePhotoCategory } from './photo-actions'
 
 beforeEach(() => {
   vi.clearAllMocks()
   mockDb.vehiclePhoto.update.mockResolvedValue({})
+})
+
+it('impide borrar fotos de fichas fusionadas antes de contactar con Storage', async () => {
+  mockDb.vehiclePhoto.findUnique.mockResolvedValue(null)
+  expect(await deleteVehiclePhoto('old')).toHaveProperty('error')
+  expect(mockDb.vehiclePhoto.findUnique).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: { id: 'old', vehicle: { sellerLead: { mergedIntoId: null } } },
+    })
+  )
 })
 
 describe('setVehiclePhotoCategory', () => {
@@ -29,7 +39,7 @@ describe('setVehiclePhotoCategory', () => {
     const res = await setVehiclePhotoCategory('p1', 'EXTERIOR')
     expect(res).toEqual({ ok: true })
     expect(mockDb.vehiclePhoto.update).toHaveBeenCalledWith({
-      where: { id: 'p1' },
+      where: { id: 'p1', vehicle: { sellerLead: { mergedIntoId: null } } },
       data: { category: 'EXTERIOR' },
     })
     expect(revalidatePath).toHaveBeenCalledWith('/vendedores/s1')
@@ -41,7 +51,7 @@ describe('setVehiclePhotoCategory', () => {
     const res = await setVehiclePhotoCategory('p1', null)
     expect(res).toEqual({ ok: true })
     expect(mockDb.vehiclePhoto.update).toHaveBeenCalledWith({
-      where: { id: 'p1' },
+      where: { id: 'p1', vehicle: { sellerLead: { mergedIntoId: null } } },
       data: { category: null },
     })
   })

@@ -57,18 +57,21 @@ export async function searchOperationalTargets(raw: unknown) {
         ? (
             await db.vehicle.findMany({
               ...paging,
-              where: query
-                ? {
-                    OR: [
-                      { plate: { contains: query, mode: 'insensitive' } },
-                      ...(plate
-                        ? [{ plate: { contains: plate, mode: 'insensitive' as const } }]
-                        : []),
-                      { brand: { contains: query, mode: 'insensitive' } },
-                      { model: { contains: query, mode: 'insensitive' } },
-                    ],
-                  }
-                : {},
+              where: {
+                sellerLead: { mergedIntoId: null },
+                ...(query
+                  ? {
+                      OR: [
+                        { plate: { contains: query, mode: 'insensitive' } },
+                        ...(plate
+                          ? [{ plate: { contains: plate, mode: 'insensitive' as const } }]
+                          : []),
+                        { brand: { contains: query, mode: 'insensitive' } },
+                        { model: { contains: query, mode: 'insensitive' } },
+                      ],
+                    }
+                  : {}),
+              },
               orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
               select: { id: true, brand: true, model: true, plate: true },
             })
@@ -91,7 +94,10 @@ export async function searchOperationalTargets(raw: unknown) {
           : (
               await db.sellerLead.findMany({
                 ...paging,
-                where: query ? { name: { contains: query, mode: 'insensitive' } } : {},
+                where: {
+                  mergedIntoId: null,
+                  ...(query ? { name: { contains: query, mode: 'insensitive' } } : {}),
+                },
                 orderBy: [{ name: 'asc' }, { id: 'asc' }],
                 select: { id: true, name: true },
               })

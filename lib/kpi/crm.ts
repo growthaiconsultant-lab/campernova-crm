@@ -51,7 +51,7 @@ export async function getCrmKpis(db: PrismaClient, filter: DashboardFilter): Pro
   const since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
   const now = new Date()
   const buyerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
-  const sellerWhere = filter.agentId ? { agentId: filter.agentId } : {}
+  const sellerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
 
   const [
     newBuyers30d,
@@ -75,7 +75,7 @@ export async function getCrmKpis(db: PrismaClient, filter: DashboardFilter): Pro
       where: { agentId: null, status: { notIn: BUYER_STATUSES_TERMINAL } },
     }),
     db.sellerLead.count({
-      where: { agentId: null, status: { notIn: SELLER_STATUSES_TERMINAL } },
+      where: { mergedIntoId: null, agentId: null, status: { notIn: SELLER_STATUSES_TERMINAL } },
     }),
     db.buyerLead.count({
       where: { ...buyerWhere, status: { in: ACTIVE_BUYER }, nextActionType: null },
