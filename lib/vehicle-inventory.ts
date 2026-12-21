@@ -1,3 +1,4 @@
+import { vehicleSearchSql } from './commercial-search'
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { ACTIVE_DELIVERY_STATUSES, ACTIVE_OFFER_STATUSES } from './lead-archiving/domain'
 import { listMissingRequirements } from './vehicle-legal/validate'
@@ -32,28 +33,7 @@ function filteredInventory(c: InventoryCriteria) {
   if (c.priceState === 'missing') conditions.push(Prisma.sql`v.sale_price IS NULL`)
   if (c.priceState === 'priced') conditions.push(Prisma.sql`v.sale_price IS NOT NULL`)
   if (c.priceMax) conditions.push(Prisma.sql`v.sale_price <= ${c.priceMax}::numeric`)
-  const tokens = c.brand
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-  // La matrícula compacta conserva búsquedas antiguas con espacios o guiones.
-  const compactPlate = Prisma.sql`regexp_replace(lower(v.plate), '[[:space:]-]+', '', 'g')`
-  const searchableText = Prisma.sql`
-    regexp_replace(
-      normalize(lower(concat_ws(' ', v.brand, v.model, v.plate, ${compactPlate})), NFD),
-      ${'[\u0300-\u036f]'}, '', 'g'
-    )`
-  for (const token of Array.from(new Set(tokens))) {
-    const compact = token.replace(/-/g, '')
-    const word = Prisma.sql`strpos(${searchableText}, ${token}) > 0`
-    conditions.push(
-      compact && compact !== token
-        ? Prisma.sql`(${word} OR strpos(${compactPlate}, ${compact}) > 0)`
-        : word
-    )
-  }
+  if (c.brand) conditions.push(vehicleSearchSql(c.brand))
   return Prisma.sql`
     FROM vehicles v
     JOIN seller_leads s ON s.id = v.seller_lead_id
@@ -78,7 +58,7 @@ export function readVehicleInventory(
     async (tx) => {
       const inventoryTotal = await tx.vehicle.count({ where: admittedVehicleWhere })
       const filtered = criteriaKeys.some((key) => criteria[key] !== '')
-      const from = filteredInventory(criteria)
+      const from = error ? Prisma.empty : filteredInventory(criteria)
       let total = inventoryTotal
       if (error) total = 0
       else if (filtered) {

@@ -109,3 +109,52 @@ test('filtra sin precio, cancela y guarda desde la tarjeta y lo encuentra con pr
   await expect(card.getByRole('link')).toHaveAttribute('href', '/vendedores/qa')
   await expect(card.getByRole('button', { name: 'Añadir precio' })).toHaveCount(0)
 })
+
+test('la barra global distingue errores, reintentos, resultados y vacío', async ({ page }) => {
+  await page.route('http://inventory.test/**', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div>',
+    })
+  )
+  await page.goto('http://inventory.test/vehiculos')
+  await page.addStyleTag({ path: path.resolve('.artifacts/buyer-followup/style.css') })
+  await page.addScriptTag({ path: path.resolve('.artifacts/buyer-followup/vehicleInventory.js') })
+  await page.evaluate(() => {
+    let first = true
+    Object.assign(window, {
+      searchFixture(q: string) {
+        if (first) {
+          first = false
+          throw Error('Fallo simulado')
+        }
+        const vehicle = {
+          id: 'demo',
+          label: 'Citroën Jumper',
+          sub: '1234-XYZ',
+          href: '/vendedores/demo',
+        }
+        return {
+          compradores: [],
+          vendedores: [],
+          captaciones: [],
+          vehiculos: q === 'citroen jumper' ? [vehicle] : [],
+        }
+      },
+    })
+  })
+  await page.getByRole('button', { name: 'Buscar en el CRM' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Buscador global' })
+  const input = dialog.getByRole('textbox')
+  await expect(input).toBeFocused()
+  await input.fill('citroen jumper')
+  await expect(dialog.getByText('Buscando…')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Reintentar' }).click()
+  const link = dialog.getByRole('link', { name: /Citroën Jumper/ })
+  await expect(link).toHaveAttribute('href', '/vendedores/demo')
+  await input.fill('inexistente')
+  await expect(link).toHaveCount(0)
+  await expect(dialog.getByText(/Sin resultados/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})

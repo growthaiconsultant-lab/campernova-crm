@@ -1,5 +1,5 @@
 'use server'
-import { buyerSearchWhere } from '@/lib/buyer-search'
+import { readCommercialSearch, searchQuery } from '@/lib/commercial-search'
 
 import { db } from '@/lib/db'
 import { requireAuth } from '@/lib/auth'
@@ -29,67 +29,11 @@ const EMPTY: SearchResults = { compradores: [], vendedores: [], vehiculos: [], c
 
 export async function globalSearch(query: string): Promise<SearchResults> {
   const user = await requireAuth()
-  const q = query.trim()
-  if (q.length < 2) return EMPTY
+  if (user.role !== 'ADMIN' && user.role !== 'AGENTE') return EMPTY
+  const parsed = searchQuery.safeParse(query)
+  if (!parsed.success) return EMPTY
 
-  const canSearchCommercial = user.role === 'ADMIN' || user.role === 'AGENTE'
-
-  const contains = { contains: q, mode: 'insensitive' as const }
-
-  const [buyers, sellers, vehicles, captures] = await Promise.all([
-    canSearchCommercial
-      ? db.buyerLead.findMany({
-          where: buyerSearchWhere(q),
-          select: { id: true, name: true, phone: true, status: true },
-          orderBy: { updatedAt: 'desc' },
-          take: 5,
-        })
-      : Promise.resolve([]),
-    canSearchCommercial
-      ? db.sellerLead.findMany({
-          where: {
-            OR: [
-              { name: contains },
-              { email: contains },
-              { phone: contains },
-              { vehicle: { brand: contains } },
-              { vehicle: { model: contains } },
-            ],
-          },
-          select: {
-            id: true,
-            name: true,
-            vehicle: { select: { brand: true, model: true, year: true } },
-          },
-          orderBy: { updatedAt: 'desc' },
-          take: 5,
-        })
-      : Promise.resolve([]),
-    canSearchCommercial
-      ? db.vehicle.findMany({
-          where: { OR: [{ brand: contains }, { model: contains }, { plate: contains }] },
-          select: {
-            id: true,
-            brand: true,
-            model: true,
-            year: true,
-            plate: true,
-            status: true,
-            sellerLeadId: true,
-          },
-          orderBy: { updatedAt: 'desc' },
-          take: 5,
-        })
-      : Promise.resolve([]),
-    canSearchCommercial
-      ? db.vehicleCapture.findMany({
-          where: { OR: [{ title: contains }, { phone: contains }] },
-          select: { id: true, title: true, phone: true, status: true, sellerLeadId: true },
-          orderBy: { updatedAt: 'desc' },
-          take: 3,
-        })
-      : Promise.resolve([]),
-  ])
+  const { buyers, sellers, vehicles, captures } = await readCommercialSearch(db, parsed.data)
 
   return {
     compradores: buyers.map((b) => ({
@@ -101,7 +45,7 @@ export async function globalSearch(query: string): Promise<SearchResults> {
     vendedores: sellers.map((s) => ({
       id: s.id,
       label: personLabel(s.name, { role: 'Vendedor sin identificar', id: s.id }),
-      sub: s.vehicle ? vehicleLabel(s.vehicle) : 'Sin vehículo',
+      sub: s.vehicleId ? vehicleLabel(s) : 'Sin vehículo',
       href: `/vendedores/${s.id}`,
     })),
     vehiculos: vehicles.map((v) => ({

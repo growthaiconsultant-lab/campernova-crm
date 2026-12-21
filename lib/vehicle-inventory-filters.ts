@@ -68,7 +68,10 @@ const integer = z
   )
 const inventorySchema = z
   .object({
-    brand: z.string().max(200, 'Acorta la búsqueda a 200 caracteres.'),
+    brand: z
+      .string()
+      .max(200, 'Acorta la búsqueda a 200 caracteres.')
+      .refine((v) => !v.includes('\0'), 'Revisa el texto de búsqueda.'),
     type: z
       .string()
       .refine((v) => !v || Object.hasOwn(inventoryTypes, v), 'Revisa el tipo de vehículo.'),
