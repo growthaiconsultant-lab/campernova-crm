@@ -70,7 +70,7 @@ export async function uploadVehicleDocument(
   if (!parsed.success) return { ok: false as const, error: 'Datos inválidos' }
 
   const vehicle = await db.vehicle.findUnique({
-    where: { id: vehicleId },
+    where: { id: vehicleId, sellerLead: { mergedIntoId: null } },
     select: { sellerLeadId: true },
   })
   if (!vehicle) return { ok: false as const, error: 'Vehículo no encontrado' }
@@ -153,7 +153,7 @@ export async function deleteVehicleDocument(documentId: string) {
   const actor = await requireAdmin()
 
   const doc = await db.vehicleDocument.findUnique({
-    where: { id: documentId },
+    where: { id: documentId, vehicle: { sellerLead: { mergedIntoId: null } } },
     include: { vehicle: { select: { sellerLeadId: true } } },
   })
   if (!doc) return { ok: false as const, error: 'Documento no encontrado' }

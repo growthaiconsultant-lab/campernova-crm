@@ -76,7 +76,7 @@ export async function getStockValue(
   const vehicles = await database.vehicle.findMany({
     where: {
       status: { in: [...STOCK_STATUSES] },
-      ...(filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}),
+      sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
     },
     select: {
       purchasePrice: true,
@@ -115,7 +115,7 @@ export async function getAverageDaysInStock(
   const vehicles = await database.vehicle.findMany({
     where: {
       status: { in: [...STOCK_STATUSES] },
-      ...(filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}),
+      sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
     },
     select: { entryDate: true, createdAt: true },
   })
@@ -147,7 +147,7 @@ export async function getStagnantVehicles(
     where: {
       status: { in: [...STOCK_STATUSES] },
       updatedAt: { lt: cutoff },
-      ...(filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}),
+      sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
     },
     select: {
       id: true,
@@ -269,7 +269,7 @@ async function getChannelCounts(
   canal: 'PRO' | 'CN',
   agentWhere: { agentId?: string }
 ): Promise<FunnelChannelData> {
-  const baseWhere = { canal: canal as 'PRO' | 'CN', ...agentWhere }
+  const baseWhere = { mergedIntoId: null, canal: canal as 'PRO' | 'CN', ...agentWhere }
 
   const [total, published, sold] = await Promise.all([
     database.sellerLead.count({ where: baseWhere }),

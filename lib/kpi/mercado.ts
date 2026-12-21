@@ -46,7 +46,9 @@ export async function getMercadoKpis(
   filter: DashboardFilter
 ): Promise<MercadoKpis> {
   const buyerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
-  const vehWhere = filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}
+  const vehWhere = {
+    sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
+  }
 
   const [buyers, stockVehicles, soldVehicles, closedOffers] = await Promise.all([
     db.buyerLead.findMany({

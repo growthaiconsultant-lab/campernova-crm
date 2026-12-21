@@ -33,7 +33,7 @@ function searchTerms(query: string) {
 function matches(query: string, fields: Prisma.Sql, ids: Prisma.Sql[], plate?: Prisma.Sql) {
   const terms = searchTerms(query)
   if (!terms.length) return Prisma.sql`FALSE`
-  const text = Prisma.sql`regexp_replace(normalize(lower(concat_ws(' ', ${fields})), NFD), ${'[\u0300-\u036f]'}, '', 'g')`
+  const text = Prisma.sql`regexp_replace(lower(normalize(concat_ws(' ', ${fields}), NFD)), ${'[\u0300-\u036f]'}, '', 'g')`
   const conditions = terms.map((term) => {
     const choices = [Prisma.sql`strpos(${text}, ${term}) > 0`]
     const ref = term.replace(/^#/, '')
@@ -64,7 +64,7 @@ export function vehicleSearchSql(query: string) {
 }
 
 // LEFT JOIN para vendedores sin vehículo y captaciones aún sin vendedor.
-export const notDiscardedSql = Prisma.sql`s.status IS DISTINCT FROM 'DESCARTADO' AND v.status IS DISTINCT FROM 'DESCARTADO'`
+export const notDiscardedSql = Prisma.sql`s.merged_into_id IS NULL AND s.status IS DISTINCT FROM 'DESCARTADO' AND v.status IS DISTINCT FROM 'DESCARTADO'`
 
 type BuyerHit = Pick<BuyerLead, 'id' | 'name' | 'phone'>
 type CaptureHit = Pick<VehicleCapture, 'id' | 'title' | 'phone' | 'sellerLeadId'>
@@ -79,7 +79,11 @@ type SellerHit = Pick<Vehicle, 'brand' | 'model' | 'year' | 'plate'> & {
 }
 
 export async function readCommercialSearch(db: PrismaClient, query: string) {
-  const vehicleMatch = vehicleSearchSql(query)
+  // Una referencia antigua sigue llevando al expediente principal.
+  const vehicleMatch = Prisma.sql`(${vehicleSearchSql(query)} OR s.id IN (
+    SELECT s.merged_into_id FROM seller_leads s JOIN vehicles v ON v.seller_lead_id=s.id
+    WHERE s.merged_into_id IS NOT NULL AND ${vehicleSearchSql(query)}
+  ))`
   const buyerMatch = matches(
     query,
     Prisma.sql`

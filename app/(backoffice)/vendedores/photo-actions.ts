@@ -70,7 +70,7 @@ export async function uploadVehiclePhoto(formData: FormData): Promise<UploadOk |
   }
 
   const vehicle = await db.vehicle.findUnique({
-    where: { id: vehicleId },
+    where: { id: vehicleId, sellerLead: { mergedIntoId: null } },
     select: { sellerLeadId: true },
   })
   if (!vehicle) return { error: 'Vehículo no encontrado' }
@@ -123,7 +123,7 @@ export async function deleteVehiclePhoto(photoId: string): Promise<Ok | ActionEr
   await requireCanGenerateAds()
 
   const photo = await db.vehiclePhoto.findUnique({
-    where: { id: photoId },
+    where: { id: photoId, vehicle: { sellerLead: { mergedIntoId: null } } },
     select: { id: true, url: true, vehicleId: true },
   })
   if (!photo) return { error: 'Foto no encontrada' }
@@ -164,12 +164,15 @@ export async function setVehiclePhotoCategory(
   if (category !== null && parsed === null) return { error: 'Categoría no válida' }
 
   const photo = await db.vehiclePhoto.findUnique({
-    where: { id: photoId },
+    where: { id: photoId, vehicle: { sellerLead: { mergedIntoId: null } } },
     select: { id: true, vehicle: { select: { sellerLeadId: true } } },
   })
   if (!photo) return { error: 'Foto no encontrada' }
 
-  await db.vehiclePhoto.update({ where: { id: photoId }, data: { category: parsed } })
+  await db.vehiclePhoto.update({
+    where: { id: photoId, vehicle: { sellerLead: { mergedIntoId: null } } },
+    data: { category: parsed },
+  })
 
   if (photo.vehicle?.sellerLeadId) refreshPhotos(photo.vehicle.sellerLeadId)
   return { ok: true }
@@ -188,7 +191,7 @@ export async function reorderVehiclePhotos(
 
   const changed = await withLockedRoots([{ type: 'vehicle', id: vehicleId }], async (tx) => {
     const photos = await tx.vehiclePhoto.findMany({
-      where: { vehicleId },
+      where: { vehicleId, vehicle: { sellerLead: { mergedIntoId: null } } },
       orderBy: [{ order: 'asc' }, { id: 'asc' }],
       select: { id: true },
     })

@@ -42,8 +42,10 @@ export async function getFlowKpis(
   range: ResolvedRange
 ): Promise<FlowKpis> {
   const buyerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
-  const sellerWhere = filter.agentId ? { agentId: filter.agentId } : {}
-  const vehWhere = filter.agentId ? { sellerLead: { agentId: filter.agentId } } : {}
+  const sellerWhere = { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) }
+  const vehWhere = {
+    sellerLead: { mergedIntoId: null, ...(filter.agentId ? { agentId: filter.agentId } : {}) },
+  }
 
   const window = (start: Date, end: Date) => ({ gte: start, lt: end })
   const cur = window(range.start, range.end)

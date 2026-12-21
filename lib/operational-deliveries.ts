@@ -123,7 +123,7 @@ export async function createOperationalDeliveryTx(
     return { id: previous.id, replayed: true }
   }
   const vehicle = await tx.vehicle.findUnique({
-    where: { id: input.vehicleId },
+    where: { id: input.vehicleId, sellerLead: { mergedIntoId: null } },
     select: { sellerLeadId: true },
   })
   if (!vehicle || vehicle.sellerLeadId !== sellerLeadId)
@@ -151,7 +151,7 @@ export async function createOperationalDeliveryTx(
       : input.recipient.type === 'buyerLead'
         ? await tx.buyerLead.findUnique({ where: { id: input.recipient.id }, select: { id: true } })
         : await tx.sellerLead.findUnique({
-            where: { id: input.recipient.id },
+            where: { id: input.recipient.id, mergedIntoId: null },
             select: { id: true },
           })
   if (!recipient) throw new OperationalError('Destinatario no encontrado.')

@@ -58,7 +58,7 @@ function revalidateVehiclePage(sellerLeadId: string) {
 
 async function getSellerLeadId(vehicleId: string): Promise<string | null> {
   const v = await db.vehicle.findUnique({
-    where: { id: vehicleId },
+    where: { id: vehicleId, sellerLead: { mergedIntoId: null } },
     select: { sellerLeadId: true },
   })
   return v?.sellerLeadId ?? null
@@ -115,7 +115,7 @@ export async function updateVehicleCost(costId: string, formData: unknown): Prom
   }
 
   const cost = await db.vehicleCost.findUnique({
-    where: { id: costId },
+    where: { id: costId, vehicle: { sellerLead: { mergedIntoId: null } } },
     select: {
       workOrderId: true,
       postventaTicketId: true,
@@ -133,7 +133,7 @@ export async function updateVehicleCost(costId: string, formData: unknown): Prom
   const { category, description, amount, supplier, invoiceUrl } = parsed.data
 
   await db.vehicleCost.update({
-    where: { id: costId },
+    where: { id: costId, vehicle: { sellerLead: { mergedIntoId: null } } },
     data: {
       category,
       description,
@@ -151,7 +151,7 @@ export async function deleteVehicleCost(costId: string): Promise<ActionResult> {
   await requireAdmin()
 
   const cost = await db.vehicleCost.findUnique({
-    where: { id: costId },
+    where: { id: costId, vehicle: { sellerLead: { mergedIntoId: null } } },
     select: {
       workOrderId: true,
       postventaTicketId: true,
@@ -166,7 +166,9 @@ export async function deleteVehicleCost(costId: string): Promise<ActionResult> {
     }
   }
 
-  await db.vehicleCost.delete({ where: { id: costId } })
+  await db.vehicleCost.delete({
+    where: { id: costId, vehicle: { sellerLead: { mergedIntoId: null } } },
+  })
   revalidateVehiclePage(cost.vehicle.sellerLeadId)
   return { ok: true }
 }

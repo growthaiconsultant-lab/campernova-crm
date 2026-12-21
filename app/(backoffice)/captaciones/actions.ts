@@ -50,7 +50,10 @@ export async function createCapture(
         where: { sellerLeadId: null },
         select: { id: true, phone: true, status: true },
       }),
-      db.sellerLead.findMany({ select: { id: true, name: true, phone: true } }),
+      db.sellerLead.findMany({
+        where: { mergedIntoId: null },
+        select: { id: true, name: true, phone: true },
+      }),
     ])
     const dupCap = findDuplicateCaptureByPhone(phone, captures)
     if (dupCap) return { duplicate: { kind: 'capture', id: dupCap.id } }
